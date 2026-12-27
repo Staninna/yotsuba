@@ -32,7 +32,10 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
+import kotlinx.coroutines.plus
+import kotlinx.coroutines.runBlocking
 import okhttp3.Request
 
 val testApp: Application get() = ApplicationProvider.getApplicationContext()
@@ -52,6 +55,7 @@ fun CoroutineScope.testPreferences(dir: File, name: String): DataStore<Preferenc
 class Phone(val web: FakeWeb = FakeWeb(), server: MemoryServer = MemoryServer()) : AutoCloseable {
     private val dir = testDir()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val vaultWork = SupervisorJob(scope.coroutineContext.job)
 
     @Volatile var now = 1_800_000_000_000L
 
@@ -63,9 +67,12 @@ class Phone(val web: FakeWeb = FakeWeb(), server: MemoryServer = MemoryServer())
         db.media(), db.cloud(), files, archive,
         fetch = { url, to -> download(url, to) },
         isOffline = { web.offline },
-        scope = scope,
+        scope = scope + vaultWork,
         clock = { now },
     )
+
+    /** The vault's flows, which run as long as the vault does. */
+    private val standing = vaultWork.children.toSet()
     private val imageboard = Imageboard(FourChanApi(web.client))
     val library = Library(db.library(), imageboard, archive, vault, settings.settings, clock = { now })
     val import = LegacyImport(db.media(), db.cloud(), files, archive)
@@ -80,6 +87,9 @@ class Phone(val web: FakeWeb = FakeWeb(), server: MemoryServer = MemoryServer())
 
     fun has(row: MediaEntity) = files.media(row.id, row.ext).isFile
 
+    /** Waits for the fetching that saving starts by itself. */
+    suspend fun settle() = (vaultWork.children.toSet() - standing).forEach { it.join() }
+
     private fun download(url: String, to: File) {
         web.client.newCall(Request.Builder().url(url).build()).execute().use {
             if (!it.isSuccessful) throw HttpException(it.code)
@@ -88,7 +98,8 @@ class Phone(val web: FakeWeb = FakeWeb(), server: MemoryServer = MemoryServer())
     }
 
     override fun close() {
-        scope.cancel()
+        // Waits for the work in the background: a query on a closed database takes the process down.
+        runBlocking { scope.coroutineContext.job.cancelAndJoin() }
         db.close()
         dir.deleteRecursively()
     }

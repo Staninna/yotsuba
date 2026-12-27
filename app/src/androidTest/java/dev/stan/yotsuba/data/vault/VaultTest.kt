@@ -57,6 +57,7 @@ class VaultTest {
         vault.save(thread.posts, thread)
         assertFalse(vault.fetchPending())
         assertTrue(phone.media().none { it.onPhone || it.error != null })
+        phone.settle()
         phone.web.offline = false
         assertTrue(vault.fetchPending())
         assertTrue(phone.media().all { it.onPhone })
@@ -139,6 +140,7 @@ class VaultTest {
         vault.fetchPending()
         vault.unsave(FakeWeb.fileUrl("n", opening))
         assertEquals(listOf(101L), phone.media().map { it.postNo })
+        phone.settle()
         phone.web.offline = false
         vault.fetchPending()
         vault.unsave(FakeWeb.fileUrl("n", reply))
