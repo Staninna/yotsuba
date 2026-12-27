@@ -10,7 +10,7 @@
 #   ./changelog.sh --check          lint every changelog/<tag>.md against the shape and the unslop rules
 #   ./changelog.sh --help           this
 #
-# The shape is fixed because the in-app updater parses it (core/update/ReleaseNotes.kt):
+# The shape is fixed so every release page reads the same:
 # `## Added / Changed / Fixed / Removed`, one bullet per line, an optional bold lead
 # ending in a period. Every changelog is written under .claude/skills/unslop/SKILL.md,
 # an exact copy of the unslop skill kept in the repo so the result does not depend on

@@ -1,0 +1,18 @@
+<!-- A four-leaf clover: yotsuba. One heart-shaped leaf, turned four ways, and a stem. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <group android:pivotX="12" android:pivotY="12" android:rotation="45">
+        <path android:fillColor="#FFFFFF" android:pathData="M12,11.4C12,11.4 7,8.7 7,5.2C7,3.3 8.3,2 9.9,2C10.8,2 11.6,2.5 12,3.3C12.4,2.5 13.2,2 14.1,2C15.7,2 17,3.3 17,5.2C17,8.7 12,11.4 12,11.4Z" />
+    </group>
+    <group android:pivotX="12" android:pivotY="12" android:rotation="135">
+        <path android:fillColor="#FFFFFF" android:pathData="M12,11.4C12,11.4 7,8.7 7,5.2C7,3.3 8.3,2 9.9,2C10.8,2 11.6,2.5 12,3.3C12.4,2.5 13.2,2 14.1,2C15.7,2 17,3.3 17,5.2C17,8.7 12,11.4 12,11.4Z" />
+    </group>
+    <group android:pivotX="12" android:pivotY="12" android:rotation="225">
+        <path android:fillColor="#FFFFFF" android:pathData="M12,11.4C12,11.4 7,8.7 7,5.2C7,3.3 8.3,2 9.9,2C10.8,2 11.6,2.5 12,3.3C12.4,2.5 13.2,2 14.1,2C15.7,2 17,3.3 17,5.2C17,8.7 12,11.4 12,11.4Z" />
+    </group>
+    <group android:pivotX="12" android:pivotY="12" android:rotation="315">
+        <path android:fillColor="#FFFFFF" android:pathData="M12,11.4C12,11.4 7,8.7 7,5.2C7,3.3 8.3,2 9.9,2C10.8,2 11.6,2.5 12,3.3C12.4,2.5 13.2,2 14.1,2C15.7,2 17,3.3 17,5.2C17,8.7 12,11.4 12,11.4Z" />
+    </group>
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="1.5" android:strokeLineCap="round" android:pathData="M12,13C12.2,17 12.8,20 14.6,22" />
+</vector>

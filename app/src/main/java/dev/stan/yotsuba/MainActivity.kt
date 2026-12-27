@@ -3,113 +3,77 @@ package dev.stan.yotsuba
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
-import android.view.WindowManager
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.viewModels
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Box
+import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.Modifier
-import androidx.compose.foundation.background
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
-import androidx.core.content.ContextCompat
-import androidx.fragment.app.FragmentActivity
+import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dagger.hilt.android.AndroidEntryPoint
-import dev.stan.yotsuba.core.designsystem.theme.YotsubaTheme
-import dev.stan.yotsuba.feature.thread.components.LocalTimestampStyle
-import dev.stan.yotsuba.feature.thread.components.TimestampStyle
-import dev.stan.yotsuba.core.lock.AppLock
-import dev.stan.yotsuba.core.lock.LockPrompter
-import dev.stan.yotsuba.feature.lock.LockScreen
-import dev.stan.yotsuba.domain.model.ThemeMode
-import dev.stan.yotsuba.navigation.AppNavHost
-import dev.stan.yotsuba.navigation.ShellViewModel
-import javax.inject.Inject
+import dev.stan.yotsuba.data.lock.DeviceUnlock
+import dev.stan.yotsuba.data.lock.LockPrompter
+import dev.stan.yotsuba.domain.model.Settings
+import dev.stan.yotsuba.domain.text.Urls
+import dev.stan.yotsuba.ui.AppNavHost
+import dev.stan.yotsuba.ui.Arrival
+import dev.stan.yotsuba.ui.LockScreen
+import dev.stan.yotsuba.ui.components.LocalApp
+import dev.stan.yotsuba.ui.theme.YotsubaTheme
+import kotlinx.coroutines.channels.Channel
 
-@AndroidEntryPoint
-// FragmentActivity rather than ComponentActivity only because BiometricPrompt wants one.
-class MainActivity : FragmentActivity() {
-    private val viewModel: MainViewModel by viewModels()
-    private val shell: ShellViewModel by viewModels()
+class MainActivity : ComponentActivity() {
+    private val app by lazy { (application as YotsubaApp).container() }
 
-    @Inject lateinit var appLock: AppLock
+    /** Only the last one counts: whoever taps two links wants the second. */
+    private val arrivals = Channel<Arrival>(Channel.CONFLATED)
 
-    private val lockPrompter by lazy {
-        LockPrompter(this, title = { getString(R.string.lock_prompt_title) }, onUnlocked = appLock::unlock)
-    }
-
-    override fun onResume() {
-        super.onResume()
-        // Runs the one-time legacy media migration as soon as storage access exists.
-        viewModel.onResumed()
-        if (appLock.locked.value) lockPrompter.onResume()
-    }
-
-    override fun onStop() {
-        super.onStop()
-        lockPrompter.onStop()
-    }
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        shell.onIntent(intent)
+    private val prompter by lazy {
+        LockPrompter(
+            title = { getString(R.string.unlock_title) },
+            onUnlocked = { app.lock.unlock() },
+            show = { title, onResult -> DeviceUnlock.prompt(this, title, onResult) },
+        )
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        // Browser link, shared URL or widget tap: parked until the nav graph is up.
-        if (savedInstanceState == null) shell.onIntent(intent)
+        enableEdgeToEdge()
+        if (savedInstanceState == null) intent.arrival()?.let(arrivals::trySend)
         setContent {
-            val settings by viewModel.settings.collectAsStateWithLifecycle()
-            LaunchedEffect(settings.appLock) { hideFromRecents(settings.appLock) }
-            val dark = when (settings.themeMode) {
-                ThemeMode.SYSTEM -> isSystemInDarkTheme()
-                ThemeMode.LIGHT -> false
-                ThemeMode.DARK -> true
+            val stored by app.settings.settings.collectAsStateWithLifecycle(null)
+            val ready by app.lock.ready.collectAsStateWithLifecycle()
+            val locked by app.lock.locked.collectAsStateWithLifecycle()
+            // The lock screen takes the app's place, and with it goes whatever the app
+            // remembered. This keeps the way back to where the user was.
+            val holder = rememberSaveableStateHolder()
+            val settings = stored
+            if (settings == null || !ready) return@setContent
+            LaunchedEffect(settings.appLock) {
+                // The picture for the overview is taken on the way out, before the lock closes.
+                setRecentsScreenshotEnabled(!settings.appLock)
             }
-            val lockReady by appLock.ready.collectAsStateWithLifecycle()
-            val locked by appLock.locked.collectAsStateWithLifecycle()
-            // The lock screen replaces the app in composition, and a composable that leaves
-            // takes its rememberSaveable state with it: the navigation back stack included.
-            // Without this holder every lock (a trip to the browser with "lock right away")
-            // came back on the Home tab.
-            val navState = rememberSaveableStateHolder()
-            YotsubaTheme(
-                darkTheme = dark,
-                dynamicColor = settings.dynamicColor,
-                pureBlack = settings.pureBlack,
-                reduceMotion = settings.reduceMotion,
-                fontSize = settings.fontSize,
-                lineSpacing = settings.lineSpacing,
-            ) {
-                when {
-                    // Settings not read yet: a blank surface, never a glimpse of the content.
-                    !lockReady -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
-                    locked -> {
-                        LaunchedEffect(Unit) { lockPrompter.prompt() }
-                        LockScreen(onUnlock = lockPrompter::prompt)
-                    }
-                    else -> navState.SaveableStateProvider("app") {
-                        NotificationPermissionPrompt()
-                        CompositionLocalProvider(
-                            LocalTimestampStyle provides TimestampStyle(settings.timestampMode, settings.timestampZone),
-                        ) {
-                            AppNavHost(shell = shell)
+            YotsubaTheme(settings) {
+                CompositionLocalProvider(LocalApp provides app) {
+                    Surface(Modifier.fillMaxSize()) {
+                        if (locked) {
+                            LaunchedEffect(Unit) { prompter.prompt() }
+                            LockScreen(onUnlock = prompter::prompt)
+                        } else {
+                            holder.SaveableStateProvider("app") {
+                                NotificationPermission(settings)
+                                AppNavHost(arrivals)
+                            }
                         }
                     }
                 }
@@ -117,40 +81,50 @@ class MainActivity : FragmentActivity() {
         }
     }
 
-    /**
-     * With the lock on, the recents carousel must not show the last screen. Android 13 can
-     * blank just the recents card; older releases need FLAG_SECURE, which also blocks
-     * screenshots. The flag follows the setting, not the lock state, because the snapshot is
-     * taken when the app goes to the background, before the lock decision is made.
-     */
-    private fun hideFromRecents(hide: Boolean) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            setRecentsScreenshotEnabled(!hide)
-        } else if (hide) {
-            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        } else {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        intent.arrival()?.let(arrivals::trySend)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (app.lock.locked.value) prompter.onResume()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        prompter.onStop()
+    }
+
+    /** Asked once there is a reason to: something is being watched and its replies are wanted. */
+    @Composable
+    private fun NotificationPermission(settings: Settings) {
+        val watched by app.library.watched.collectAsStateWithLifecycle(emptyList())
+        val wanted = settings.bookmarkNotifications && watched.isNotEmpty()
+        var asked by rememberSaveable { mutableStateOf(false) }
+        val ask = rememberLauncherForActivityResult(RequestPermission()) {}
+        LaunchedEffect(wanted) {
+            if (!wanted || asked) return@LaunchedEffect
+            asked = true
+            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
         }
     }
 
-    /**
-     * Asks for POST_NOTIFICATIONS once, and only once there is a reason: the user keeps
-     * bookmark notifications on and has something bookmarked. Android 12 and below grant
-     * it implicitly.
-     */
-    @Composable
-    private fun NotificationPermissionPrompt() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
-        val wants by shell.wantsNotifications.collectAsStateWithLifecycle()
-        var asked by rememberSaveable { mutableStateOf(false) }
-        val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
-        LaunchedEffect(wants) {
-            if (!wants || asked) return@LaunchedEffect
-            val granted = ContextCompat.checkSelfPermission(
-                this@MainActivity, Manifest.permission.POST_NOTIFICATIONS,
-            ) == PackageManager.PERMISSION_GRANTED
-            asked = true
-            if (!granted) launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
+    companion object {
+        const val OPEN_WATCHING = "open_watching"
     }
+}
+
+private val LINK = Regex("""https?://\S+""")
+
+/** A 4chan link that was tapped or shared, or a tap on the notification about several threads. */
+private fun Intent.arrival(): Arrival? = when {
+    getBooleanExtra(MainActivity.OPEN_WATCHING, false) -> Arrival.Watching
+    action == Intent.ACTION_VIEW -> dataString?.let(Urls::parseInternal)?.let(Arrival::Link)
+    action == Intent.ACTION_SEND -> getStringExtra(Intent.EXTRA_TEXT)
+        ?.let { text -> LINK.findAll(text).firstNotNullOfOrNull { Urls.parseInternal(it.value) } }
+        ?.let(Arrival::Link)
+    else -> null
 }

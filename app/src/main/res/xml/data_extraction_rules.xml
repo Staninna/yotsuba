@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Seedvault reads device-transfer; cloud-backup carries the same list so both agree.
+     Everything goes in except the media files: they would pass Seedvault's 3 GiB per app,
+     and Nextcloud has them. The database knows which files belong here and the sync
+     downloads them again. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="vault/" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="vault/" />
+    </device-transfer>
+</data-extraction-rules>

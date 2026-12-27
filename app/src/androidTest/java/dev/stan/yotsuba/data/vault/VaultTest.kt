@@ -1,0 +1,165 @@
+package dev.stan.yotsuba.data.vault
+
+import dev.stan.yotsuba.FakeWeb
+import dev.stan.yotsuba.FakeWeb.Companion.post
+import dev.stan.yotsuba.Phone
+import dev.stan.yotsuba.data.db.MediaEntity
+import dev.stan.yotsuba.domain.model.SavedMedia
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+/** Saving, the trash and the text that comes along, with real files. */
+class VaultTest {
+    private val phone = Phone()
+    private val vault = phone.vault
+    private val opening = post(100, "the <b>first</b> post", subject = "Bicycles", file = "cat")
+    private val reply = post(101, "a reply about cogs", file = "dog", op = 100)
+
+    @Before fun setUp() = phone.web.thread("n", opening, reply)
+    @After fun tearDown() = phone.close()
+
+    private suspend fun save(automatic: Boolean = false) = phone.read("n", 100).let { vault.save(it.posts, it, automatic) }
+
+    private suspend fun row(postNo: Long): MediaEntity = phone.media().single { it.postNo == postNo }
+
+    @Test fun aSavedFileIsOnThePhoneWithEverythingKnownAboutIt() = runBlocking {
+        save()
+        assertTrue(vault.fetchPending())
+        val row = row(101)
+        assertEquals("dog", row.filename)
+        assertEquals("Bicycles", row.subject)
+        assertEquals(listOf(64, 48), listOf(row.width, row.height))
+        assertEquals(FakeWeb.PICTURE.size.toLong(), row.sizeBytes)
+        assertTrue(row.onPhone)
+        assertTrue(FakeWeb.PICTURE.contentEquals(phone.files.media(row.id, row.ext).readBytes()))
+        // The name on disk gives nothing away.
+        assertTrue(row.id.matches(Regex("[0-9a-f]{32}")))
+    }
+
+    @Test fun savingTwiceKeepsOneCopy() = runBlocking {
+        save()
+        save()
+        assertTrue(vault.fetchPending())
+        assertEquals(2, phone.media().size)
+    }
+
+    @Test fun withoutANetworkTheQueueWaits() = runBlocking {
+        val thread = phone.read("n", 100)
+        phone.web.offline = true
+        vault.save(thread.posts, thread)
+        assertFalse(vault.fetchPending())
+        assertTrue(phone.media().none { it.onPhone || it.error != null })
+        phone.web.offline = false
+        assertTrue(vault.fetchPending())
+        assertTrue(phone.media().all { it.onPhone })
+    }
+
+    @Test fun aFile4chanDroppedDoesNotHoldUpTheRest() = runBlocking {
+        phone.web.gone(FakeWeb.fileUrl("n", opening))
+        save()
+        assertTrue(vault.fetchPending())
+        assertEquals(SaveError.GONE.name, row(100).error)
+        assertTrue(row(101).onPhone)
+        // Not worth asking for again by itself.
+        phone.web.asked.clear()
+        vault.retryFailed()
+        assertEquals(emptyList<String>(), phone.web.asked)
+        // But the user may.
+        phone.web.page(FakeWeb.fileUrl("n", opening), FakeWeb.PICTURE)
+        vault.retry(listOf(row(100).id))
+        assertTrue(vault.fetchPending())
+        assertTrue(row(100).onPhone)
+    }
+
+    @Test fun theTrashGivesBackAWeekAndThenDeletes() = runBlocking {
+        save()
+        vault.fetchPending()
+        val row = row(100)
+        vault.moveToTrash(listOf(row.id))
+        assertEquals(listOf(100L), vault.trash.first().map { it.postNo })
+        vault.restore(listOf(row.id))
+        assertEquals(emptyList<SavedMedia>(), vault.trash.first())
+
+        vault.moveToTrash(listOf(row.id))
+        phone.now += SavedMedia.TRASH_MILLIS
+        vault.purgeExpired()
+        assertTrue("the week is not over yet", phone.has(row))
+        phone.now += 1
+        vault.purgeExpired()
+        assertFalse(phone.has(row))
+        assertNull(phone.db.media().byId(row.id))
+        assertEquals(listOf("m/${row.id}"), phone.db.cloud().pendingDeletes())
+    }
+
+    @Test fun savingBringsAFileBackFromTheTrashUnlessItHappensByItself() = runBlocking {
+        save()
+        vault.fetchPending()
+        vault.moveToTrash(listOf(row(100).id))
+        save(automatic = true)
+        assertNotNull(row(100).trashedAt)
+        save()
+        assertNull(row(100).trashedAt)
+    }
+
+    @Test fun unsavingTakesAWaitingFileOutOfTheQueue() = runBlocking {
+        val thread = phone.read("n", 100)
+        phone.web.offline = true
+        vault.save(thread.posts, thread)
+        vault.fetchPending()
+        vault.unsave(FakeWeb.fileUrl("n", opening))
+        assertEquals(listOf(101L), phone.media().map { it.postNo })
+        phone.web.offline = false
+        vault.fetchPending()
+        vault.unsave(FakeWeb.fileUrl("n", reply))
+        assertNotNull("one that is here goes to the trash", row(101).trashedAt)
+    }
+
+    @Test fun aFileFromThePhoneIsAddedByItsName() = runBlocking {
+        vault.add("Holiday.photo.PNG") { it.writeBytes(FakeWeb.PICTURE) }
+        val row = phone.media().single()
+        assertEquals(listOf("Holiday.photo", ".png", SavedMedia.LOCAL_BOARD), listOf(row.filename, row.ext, row.board))
+        assertEquals(64, row.width)
+        assertTrue(phone.has(row))
+    }
+
+    // The text.
+
+    @Test fun theTextOfASavedThreadIsFoundByAnyOfItsWords() = runBlocking {
+        save()
+        suspend fun hits(query: String) = phone.archive.search(query).map { it.postNo }
+        assertEquals(listOf(101L), hits("cogs"))
+        assertEquals("the start of a word is enough", listOf(101L), hits("COG repl"))
+        assertEquals("the subject", listOf(100L), hits("bicycles"))
+        assertEquals("the file name", listOf(101L), hits("dog"))
+        assertEquals("words from two posts are in no post", emptyList<Long>(), hits("first cogs"))
+        assertEquals("what looks like a query is just text", emptyList<Long>(), hits("\"cogs OR* -("))
+        val hit = phone.archive.search("cogs").single()
+        assertEquals("Bicycles", hit.threadTitle)
+        assertTrue("cogs is marked in ${hit.snippet}", "\u0001cogs\u0002" in hit.snippet)
+    }
+
+    @Test fun aThreadKeptAgainAddsOnlyItsNewPosts() = runBlocking {
+        save()
+        phone.web.thread("n", opening, post(102, "more cogs", op = 100))
+        phone.archive.keep(phone.read("n", 100))
+        assertEquals("101 was deleted on 4chan and stays here", 3, phone.archive.get("n", 100)?.posts?.size)
+        assertEquals(listOf(102L, 101L), phone.archive.search("cogs").map { it.postNo })
+    }
+
+    @Test fun aDeletedTextIsNoLongerFoundAndCanComeBack() = runBlocking {
+        save()
+        val gone = phone.archive.delete("n", 100)!!
+        assertEquals(emptyList<Any>(), phone.archive.search("cogs"))
+        assertNull(phone.archive.get("n", 100))
+        phone.archive.keep(gone)
+        assertEquals(1, phone.archive.search("cogs").size)
+    }
+}

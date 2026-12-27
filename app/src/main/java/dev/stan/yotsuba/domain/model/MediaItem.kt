@@ -39,7 +39,7 @@ data class MediaItem(
         isVideo && (soundUrl != null || boardAllowsAudio)
 }
 
-/** The extensions 4chan serves as video; the DAO binds this set so its SQL never repeats it. */
-val VIDEO_EXTS: Set<String> = setOf(".webm", ".mp4")
+/** What 4chan serves as video, and what phones record: the vault takes files from both. */
+private val VIDEO_EXTS = setOf(".webm", ".mp4", ".mov", ".mkv", ".m4v", ".3gp")
 
 fun isVideoExt(ext: String): Boolean = ext.lowercase() in VIDEO_EXTS

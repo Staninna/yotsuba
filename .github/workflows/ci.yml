@@ -40,31 +40,11 @@ jobs:
               -dname "C=US, O=Android, CN=Android Debug"
           fi
 
-      # The updater's repo constant is the one thing a copy-pasted app gets
-      # wrong silently: it would check another app's releases and report "up to
-      # date" forever, or hand the user the wrong APK.
-      - name: Updater must point at this repo
-        run: |
-          file=$(find app/src/main -name GithubReleases.kt | head -1)
-          if [ -z "$file" ]; then echo "no updater in this app, skipping"; exit 0; fi
-          declared=$(grep -oE '"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+"' "$file" | head -1 | tr -d '"')
-          if [ "$declared" != "$GITHUB_REPOSITORY" ]; then
-            echo "::error::updater points at '$declared' but this repo is '$GITHUB_REPOSITORY'"
-            exit 1
-          fi
-          echo "updater points at $declared"
-
       - name: Unit tests
         run: ./gradlew :app:testDebugUnitTest
 
       - name: Lint
         run: ./gradlew :app:lintDebug
-
-      # The instrumented suite needs a device, but compiling it here stops a
-      # refactor from silently rotting 15 Compose tests until someone plugs a
-      # phone in.
-      - name: Compile instrumented tests
-        run: ./gradlew :app:compileDebugAndroidTestKotlin
 
       - name: Debug APK
         run: ./gradlew :app:assembleDebug
@@ -87,9 +67,9 @@ jobs:
             app/build/reports/lint-results-*.html
           retention-days: 7
 
-  # The instrumented suite: every screen driven through the real nav graph against
-  # in-memory fakes, on an emulator. Its own job so the unit tests and lint above do
-  # not wait on a ten-minute boot, and so a red here points at the UI, not the build.
+  # What needs Android itself: the database and its migration, the sync, the import of the
+  # old vault and the main flows through the screens. Its own job so the unit tests and
+  # lint above do not wait for an emulator to boot.
   instrumented:
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -132,13 +112,13 @@ jobs:
           path: |
             ~/.android/avd/*
             ~/.android/adb*
-          key: avd-35-google_apis-x86_64-pixel_7
+          key: avd-37.2-google_apis-x86_64-pixel_7
 
       - name: Create the AVD snapshot
         if: steps.avd-cache.outputs.cache-hit != 'true'
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: "37.2"
           arch: x86_64
           target: google_apis
           profile: pixel_7
@@ -150,7 +130,7 @@ jobs:
       - name: Instrumented tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: "37.2"
           arch: x86_64
           target: google_apis
           profile: pixel_7

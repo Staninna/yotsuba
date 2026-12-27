@@ -1,7 +1,5 @@
 package dev.stan.yotsuba.domain.model
 
-import dev.stan.yotsuba.domain.model.PostText
-
 data class CatalogThread(
     val board: String,
     val no: Long,

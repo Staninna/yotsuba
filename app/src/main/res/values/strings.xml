@@ -1,279 +1,488 @@
 <resources>
     <string name="app_name">Yotsuba</string>
+    <string name="tab_browse">Browse</string>
+    <string name="tab_watching">Watching</string>
+    <string name="tab_vault">Vault</string>
 
-    <!-- Tabs -->
-    <string name="tab_boards">Boards</string>
-    <string name="tab_settings">Settings</string>
-
-    <!-- Common actions / states -->
-    <string name="action_retry">Retry</string>
-    <string name="action_undo">Undo</string>
-    <string name="action_cancel">Cancel</string>
-    <string name="action_open">Open</string>
-    <string name="action_search">Search</string>
-    <string name="action_refresh">Refresh</string>
-    <string name="action_back">Back</string>
-    <string name="action_clear_all">Clear all</string>
-    <string name="action_remove">Remove</string>
-    <string name="action_confirm">Confirm</string>
-    <string name="action_more">More options</string>
-    <string name="action_done">Done</string>
-    <string name="search_no_results_title">No matches</string>
-    <string name="search_no_results_explanation">Nothing matches \"%s\".</string>
-    <string name="error_offline">You\'re offline</string>
-    <string name="error_timeout">The request timed out</string>
-    <string name="error_rate_limited">Slow down, too many requests</string>
-    <string name="error_not_found">Not found</string>
-    <string name="error_server">Server error (%d)</string>
-    <string name="error_unknown">Something went wrong</string>
-    <string name="offline">Offline, showing cached data</string>
-    <string name="offline_showing_cached">Offline, showing a cached copy from %s</string>
-
-    <!-- Boards -->
-    <string name="boards_search_hint">Search boards</string>
-    <string name="boards_favourites">Favourites</string>
-    <string name="boards_edit_visibility">Edit visible boards</string>
-    <string name="boards_done_editing">Done editing</string>
-    <string name="boards_nsfw">NSFW</string>
-    <string name="boards_empty_title">No boards</string>
-    <string name="boards_empty_explanation">Every board is hidden. Use the pencil to unhide some.</string>
-    <string name="boards_favourite_toggle">Toggle favourite</string>
-
-    <!-- Catalog -->
-    <string name="catalog_layout_switch">Switch layout</string>
-    <string name="catalog_empty_title">No threads</string>
-    <string name="catalog_empty_explanation">This board has no threads right now.</string>
-    <string name="catalog_search_hint">Search this catalog</string>
-    <string name="catalog_hide_thread">Hide thread</string>
-    <string name="catalog_thread_hidden">Thread hidden</string>
-    <string name="catalog_sticky">Sticky</string>
-    <string name="catalog_closed">Closed</string>
-    <string name="catalog_scroll_to_top">Scroll to top</string>
-    <plurals name="replies_count">
-        <item quantity="one">%d reply</item>
-        <item quantity="other">%d replies</item>
-    </plurals>
-    <plurals name="images_count">
-        <item quantity="one">%d image</item>
-        <item quantity="other">%d images</item>
-    </plurals>
-
-    <!-- Thread -->
-    <string name="thread_bookmark">Bookmark</string>
-    <string name="thread_remove_bookmark">Remove bookmark</string>
-    <string name="thread_share">Share</string>
-    <string name="thread_copy_link">Copy link</string>
-    <string name="thread_search_in_thread">Search in thread</string>
-    <string name="thread_open_in_browser">Open in browser</string>
-    <string name="thread_auto_refresh">Auto-refresh</string>
-    <string name="thread_archived">Thread archived</string>
-    <string name="thread_post_number_copied">Post number copied</string>
-    <string name="thread_file_deleted">File deleted: %s</string>
-    <string name="thread_search_prev">Previous match</string>
-    <string name="thread_search_next">Next match</string>
-    <plurals name="thread_new_posts">
-        <item quantity="one">%d new post</item>
-        <item quantity="other">%d new posts</item>
-    </plurals>
-    <plurals name="thread_earlier_posts">
-        <item quantity="one">%d earlier post</item>
-        <item quantity="other">%d earlier posts</item>
-    </plurals>
-    <plurals name="thread_replies_chip">
-        <item quantity="one">%d reply</item>
-        <item quantity="other">%d replies</item>
-    </plurals>
-
-    <!-- Media -->
-    <string name="media_save">Save</string>
-    <string name="media_grant_storage">Grant \"All files access\" so media can be saved, then try again</string>
-    <string name="media_save_failed">Couldn\'t save</string>
-    <string name="media_share_failed">Couldn\'t share</string>
-    <string name="media_mute">Mute</string>
-    <string name="media_unmute">Unmute</string>
-    <string name="media_no_audio">This video has no audio</string>
-    <string name="media_close">Close viewer</string>
-    <string name="media_play">Play</string>
-    <string name="media_pause">Pause</string>
-    <string name="media_pip">Picture-in-picture</string>
-    <string name="media_pip_previous">Previous</string>
-    <string name="media_pip_next">Next</string>
-    <string name="media_back">Back</string>
-    <string name="media_downloaded">Saved</string>
-    <string name="media_queued">Queued for download</string>
-    <string name="media_remove_download">Remove download</string>
-    <string name="media_redownload">Download again</string>
-    <plurals name="media_downloading">
-        <item quantity="one">%d download in progress</item>
-        <item quantity="other">%d downloads in progress</item>
-    </plurals>
-    <string name="media_cancel_download">Cancel download</string>
-    <string name="media_retry_download">Retry download</string>
-    <string name="media_dismiss_failed">Dismiss</string>
-    <string name="media_downloading">Downloading…</string>
-    <string name="media_replies">Replies (%1$d)</string>
-    <string name="media_image_description">%1$s, %2$d×%3$d</string>
-
-    <!-- Bookmarks -->
-    <string name="bookmarks_empty_title">No bookmarks yet</string>
-    <string name="bookmarks_empty_explanation">Open a thread and tap the bookmark icon to keep it here.</string>
-    <string name="bookmarks_checking">Checking %1$d/%2$d</string>
-    <string name="bookmarks_removed">Bookmark removed</string>
-
-    <!-- History -->
-    <string name="history_empty_title">No history</string>
-    <string name="history_empty_explanation">Threads you read will show up here.</string>
-    <string name="history_disabled_title">History is off</string>
-    <string name="history_disabled_explanation">Enable \"Record history\" in Settings to keep a reading trail.</string>
-    <string name="history_today">Today</string>
-    <string name="history_yesterday">Yesterday</string>
-    <string name="history_this_week">This week</string>
-    <string name="history_older">Older</string>
-    <string name="history_entry_removed">Removed from history</string>
-    <string name="history_cleared">History cleared</string>
-    <string name="history_clear_confirm_title">Clear all history?</string>
-    <string name="history_clear_confirm_body">Your entire reading history will be deleted. This can\'t be undone.</string>
-
-    <!-- Settings -->
-    <string name="settings_appearance">Appearance</string>
-    <string name="settings_theme">Theme</string>
-    <string name="settings_theme_system">System</string>
-    <string name="settings_theme_light">Light</string>
-    <string name="settings_theme_dark">Dark</string>
-    <string name="settings_dynamic_color">Dynamic color</string>
-    <string name="settings_dynamic_color_summary">Follow the system palette (Android 12+)</string>
-    <string name="settings_catalog_layout">Catalog layout</string>
-    <string name="settings_layout_comfortable">Comfortable</string>
-    <string name="settings_layout_compact">Compact</string>
-    <string name="settings_layout_list">List</string>
-    <string name="settings_reveal_spoilers">Reveal all spoilers</string>
-    <string name="settings_reveal_spoilers_summary">Show text and image spoilers without tapping</string>
-    <string name="settings_reading">Reading</string>
-    <string name="settings_media">Media &amp; playback</string>
-    <string name="settings_boards">Boards</string>
-    <string name="settings_links">Links &amp; privacy</string>
-    <string name="settings_storage">Storage &amp; data</string>
-    <string name="settings_on">on</string>
-    <string name="settings_off">off</string>
-    <string name="settings_summary_links">%1$d trusted domains</string>
-    <string name="settings_summary_about">Version and attribution</string>
-    <string name="settings_video">Video</string>
-    <string name="settings_saving">Saving</string>
-    <string name="settings_keep_screen_on">Keep the screen on</string>
-    <string name="settings_keep_screen_on_summary">The display will not sleep while a video is playing</string>
-    <string name="settings_double_tap_seek">Double-tap to skip</string>
-    <string name="settings_double_tap_seek_summary">Double-tap the edges of a video to jump back or forward</string>
-    <string name="settings_seek_step">Skip by</string>
-    <string name="settings_seek_step_seconds">%1$d s</string>
-    <string name="settings_seek_step_note">Short clips scale the jump down, so a double-tap never overshoots the end.</string>
-    <string name="settings_hold_to_save">Hold to save</string>
-    <string name="settings_hold_to_save_summary">Long-press a thumbnail or an open image to send it to the vault</string>
-    <string name="settings_hold_to_save_note">In the catalogue, holding a thread still hides it. Hold-to-save applies to thumbnails inside a thread and to the full-screen viewer.</string>
-    <string name="settings_save_replies">Save replies with media</string>
-    <string name="settings_save_replies_summary">Keep the text of every parent and reply post beside a saved image, so the context survives the thread being pruned</string>
-    <string name="settings_auto_refresh">Auto-refresh threads</string>
-    <string name="settings_auto_refresh_summary">Poll open threads with backoff while on screen</string>
-    <string name="settings_collapse_read">Collapse read posts</string>
-    <string name="settings_collapse_read_summary">In watched threads with new replies, fold everything up to your read mark into one row</string>
-    <string name="settings_confirm_links">Confirm before opening links</string>
-    <string name="settings_confirm_links_summary">Show the full URL before leaving the app</string>
-    <string name="settings_trusted_domains">Trusted domains (%d)</string>
-    <string name="settings_media_autoplay">Autoplay videos</string>
-    <string name="settings_autoplay_always">Always</string>
-    <string name="settings_autoplay_unmetered">Unmetered connections only</string>
-    <string name="settings_autoplay_never">Never</string>
-    <string name="settings_local_search">Search local files by</string>
-    <string name="settings_local_search_summary">How a file with no online copy reaches SauceNAO, IQDB, TinEye and Yandex. Direct upload posts it to the engine itself; engines without an upload form use a temporary host: litterbox, which deletes it after an hour, then uguu.se (three hours) or 0x0.st (up to 24 hours) when litterbox is down.</string>
-    <string name="settings_local_search_direct">Direct upload</string>
-    <string name="settings_local_search_host">Temporary host</string>
-    <string name="settings_confirm_temp_host">Ask before uploading a local file</string>
-    <string name="settings_confirm_temp_host_summary">Show a prompt each time a file with no online copy would be uploaded, whether to the engine itself or to litterbox or 0x0.st.</string>
-    <string name="settings_record_history">Record history</string>
-    <string name="settings_history_retention">Keep history</string>
-    <string name="settings_retention_forever">Forever</string>
-    <string name="settings_retention_30d">30 days</string>
-    <string name="settings_retention_7d">7 days</string>
-    <string name="settings_hide_nsfw">Hide NSFW boards</string>
-    <string name="settings_hide_nsfw_summary">Bulk-hide all not-worksafe boards</string>
-    <string name="settings_clear_cache">Clear cache</string>
-    <string name="settings_clear_history">Clear history</string>
-    <string name="settings_clear_bookmarks">Clear bookmarks</string>
-    <string name="settings_clear_trusted">Clear trusted domains</string>
-    <string name="settings_hidden_threads">Hidden threads (%d)</string>
-    <string name="settings_unhide">Unhide</string>
-    <string name="settings_updates">Updates</string>
-    <string name="settings_update_dev_build">Dev build %1$s, installed from the laptop rather than from a release. Updates go to the release build, which sits alongside this one.</string>
-    <string name="settings_update_check">Check for updates</string>
-    <string name="settings_update_checking">Checking…</string>
-    <string name="settings_update_none">Nothing new. %1$s is the latest.</string>
-    <string name="settings_update_available">%1$s is available</string>
-    <string name="settings_update_notes_open">What\'s new (tap to open)</string>
-    <string name="settings_update_notes_close">What\'s new (tap to close)</string>
-    <string name="settings_update_install">Download &amp; install</string>
-    <string name="settings_update_downloading">Downloading… %1$s of %2$s MB</string>
-    <string name="settings_update_downloading_unknown">Downloading… %1$s MB</string>
-    <string name="settings_update_installing">Handing it to Android. Yotsuba will restart on its own.</string>
-    <string name="settings_update_permission">Android needs your permission first: allow Yotsuba to install apps, then tap Download &amp; install again.</string>
-    <string name="settings_about">About</string>
-    <string name="settings_version">Version %s</string>
-    <string name="settings_attribution">This app uses the 4chan API. 4chan is a registered trademark of 4chan LLC.</string>
-    <string name="settings_confirm_title">Are you sure?</string>
-    <string name="settings_confirm_hide_nsfw_body">Every NSFW board will be hidden from the Boards list.</string>
-    <string name="settings_confirm_clear_cache_body">Cached pages and images will be deleted.</string>
-    <string name="settings_confirm_clear_history_body">Your entire reading history will be deleted.</string>
-    <string name="settings_confirm_clear_bookmarks_body">All bookmarks will be removed.</string>
-    <string name="settings_confirm_clear_trusted_body">All trusted domains will be forgotten.</string>
-    <string name="settings_list_empty">Nothing here.</string>
-    <string name="settings_cleared">Cleared</string>
-
-    <!-- Link dialog -->
-    <string name="link_dialog_title">Open external link?</string>
-    <string name="link_always_trust">Always trust %s</string>
-
-    <!-- Quotelink previews -->
-
-    <!-- Saved-media vault -->
-    <string name="tab_vault">Saved</string>
-    <string name="vault_title">Saved media</string>
-    <string name="vault_import">Import</string>
-    <string name="vault_import_files">Import photos or videos\u2026</string>
-    <string name="vault_import_folder">Import a folder\u2026</string>
-    <string name="vault_import_failed">Could not import those files.</string>
-    <string name="vault_import_empty">Nothing to import there.</string>
-    <string name="vault_sync">Sync</string>
-    <string name="vault_sync_progress">%1$d / %2$d</string>
-    <string name="vault_sync_nothing">Nothing saved to sync yet.</string>
-    <string name="vault_sync_rate_limited">4chan asked us to slow down. Sync again in a minute to finish.</string>
-    <string name="vault_replies">Saved replies</string>
-    <string name="vault_empty_title">Vault is empty</string>
-    <string name="vault_empty_explanation">Media you save from threads is filed under /sdcard/Yotsuba/.</string>
-    <string name="vault_grant_button">Grant storage access</string>
-    <string name="vault_grant_explanation">The vault needs \"All files access\" to read and write /sdcard/Yotsuba/.</string>
-    <string name="vault_unsorted">Unsorted</string>
-    <string name="vault_thread_untitled">Thread %1$d</string>
-    <plurals name="vault_items">
+    <!-- Words used all over -->
+    <string name="all">All</string>
+    <string name="back">Back</string>
+    <string name="cancel">Cancel</string>
+    <string name="clear">Clear</string>
+    <string name="close">Close</string>
+    <string name="copied">Copied</string>
+    <string name="copy_link">Copy link</string>
+    <string name="delete">Delete</string>
+    <string name="done">Done</string>
+    <string name="loading">Loading…</string>
+    <string name="more">More</string>
+    <string name="open">Open</string>
+    <string name="open_in_browser">Open in browser</string>
+    <string name="progress_of">%1$d of %2$d</string>
+    <string name="refresh">Refresh</string>
+    <string name="remove">Remove</string>
+    <string name="retry">Try again</string>
+    <string name="search">Search</string>
+    <string name="settings">Settings</string>
+    <string name="share">Share</string>
+    <string name="sort_by">Sort by</string>
+    <string name="stop">Stop</string>
+    <string name="undo">Undo</string>
+    <string name="no_app_for_link">No app can open this link</string>
+    <string name="no_matches">No matches</string>
+    <string name="no_matches_for">Nothing matches \"%1$s\".</string>
+    <plurals name="files">
         <item quantity="one">%d file</item>
         <item quantity="other">%d files</item>
     </plurals>
-    <string name="vault_delete">Delete</string>
-    <string name="vault_delete_title">Delete file?</string>
-    <string name="vault_delete_body">%1$s will be removed from the vault.</string>
-    <string name="vault_deleted">Deleted</string>
-    <string name="vault_cancel">Cancel</string>
-    <string name="vault_error_no_access">No storage access</string>
-    <string name="vault_error_not_found">Not in the vault</string>
-    <string name="vault_error_io">Couldn\'t write file</string>
-    <string name="vault_shuffle">Shuffle play</string>
-    <string name="vault_shuffle_everything">Everything</string>
-    <string name="vault_shuffle_selected">Selection</string>
-    <string name="vault_shuffle_videos">Videos only</string>
-    <string name="vault_shuffle_videos_with_sound">Videos with sound</string>
-    <string name="vault_shuffle_videos_silent">Silent videos</string>
-    <string name="vault_shuffle_images">Images only</string>
-    <string name="vault_auto_advance_on">Auto-advance on. Tap to loop</string>
-    <string name="vault_auto_advance_off">Looping. Tap to auto-advance</string>
-    <plurals name="vault_sync_done">
-        <item quantity="one">Refreshed %1$d thread, %2$d already gone.</item>
-        <item quantity="other">Refreshed %1$d threads, %2$d already gone.</item>
+    <plurals name="images">
+        <item quantity="one">%d image</item>
+        <item quantity="other">%d images</item>
     </plurals>
+    <plurals name="posts">
+        <item quantity="one">%d post</item>
+        <item quantity="other">%d posts</item>
+    </plurals>
+    <plurals name="replies">
+        <item quantity="one">%d reply</item>
+        <item quantity="other">%d replies</item>
+    </plurals>
+    <plurals name="filtered">
+        <item quantity="one">%d filtered</item>
+        <item quantity="other">%d filtered</item>
+    </plurals>
+
+    <!-- What went wrong -->
+    <string name="error_offline">You\'re offline</string>
+    <string name="error_timeout">That took too long</string>
+    <string name="error_rate_limited">Slow down, too many requests</string>
+    <string name="error_not_found">Not found</string>
+    <string name="error_server">Server error (%1$d)</string>
+    <string name="error_unknown">Something went wrong</string>
+    <string name="refresh_failed">Couldn\'t refresh: %1$s</string>
+    <string name="offline_banner">You\'re offline. This is what was loaded last.</string>
+
+    <!-- Notifications -->
+    <string name="channel_replies">New replies</string>
+    <string name="channel_progress">Uploads and downloads</string>
+    <plurals name="replies_new">
+        <item quantity="one">%d new reply</item>
+        <item quantity="other">%d new replies</item>
+    </plurals>
+    <plurals name="in_threads">
+        <item quantity="one">in %d watched thread</item>
+        <item quantity="other">in %d watched threads</item>
+    </plurals>
+
+    <!-- Browse: catalogs and the board list -->
+    <string name="all_boards">All boards</string>
+    <string name="boards">Boards</string>
+    <string name="search_boards">Search boards</string>
+    <string name="favourites">Favourites</string>
+    <string name="favourites_hint">Star a board to get it as a tab here.</string>
+    <string name="add_favourite">Add to favourites</string>
+    <string name="remove_favourite">Remove from favourites</string>
+    <string name="favourite_removed">/%1$s/ is no longer a favourite</string>
+    <string name="reorder">Drag to reorder</string>
+    <string name="choose_boards">Choose which boards to show</string>
+    <string name="hide_nsfw_boards">Hide all NSFW boards</string>
+    <string name="nsfw">NSFW</string>
+    <string name="search_board">Search /%1$s/</string>
+    <string name="view_options">Layout and sorting</string>
+    <string name="layout">Layout</string>
+    <string name="layout_comfortable">Rows</string>
+    <string name="layout_grid">Grid</string>
+    <string name="layout_list">Compact</string>
+    <string name="sort_bump">Last bump</string>
+    <string name="sort_created">Newest</string>
+    <string name="sort_replies">Most replies</string>
+    <string name="sort_images">Most images</string>
+    <string name="sort_speed">Replies per hour</string>
+    <string name="no_threads">No threads here right now</string>
+    <string name="blurred_picture">Blurred picture. Tap to show</string>
+    <string name="watched">Watched</string>
+    <string name="new_count">+%1$d new</string>
+    <!-- The catalog lists only the newest few replies, so past those the count is a minimum. -->
+    <string name="new_at_least">%1$d+ new</string>
+    <plurals name="links_to_threads">
+        <item quantity="one">Links to %d thread</item>
+        <item quantity="other">Links to %d threads</item>
+    </plurals>
+    <plurals name="linked_by_threads">
+        <item quantity="one">Linked from %d thread</item>
+        <item quantity="other">Linked from %d threads</item>
+    </plurals>
+    <string name="hide_thread">Hide thread</string>
+    <string name="thread_hidden">Thread hidden</string>
+
+    <!-- Threads and posts -->
+    <string name="sticky">Sticky</string>
+    <string name="closed">Closed</string>
+    <string name="label_op">OP</string>
+    <string name="label_you">You</string>
+    <string name="watch">Watch this thread</string>
+    <string name="stop_watching">Stop watching</string>
+    <string name="auto_save">Auto-save files</string>
+    <string name="auto_save_summary">New files go to your vault by themselves, also while the app is closed.</string>
+    <string name="save_all_files">Save all files now</string>
+    <string name="saving_files">Saving these files</string>
+    <string name="tree_view">Tree view</string>
+    <string name="unread_only">Unread only</string>
+    <string name="auto_refresh">Auto-refresh</string>
+    <string name="jump_top">Jump to top</string>
+    <string name="jump_first_new">Jump to first new post</string>
+    <string name="jump_bottom">Jump to bottom</string>
+    <string name="search_thread">Search in thread</string>
+    <string name="previous_match">Previous match</string>
+    <string name="next_match">Next match</string>
+    <string name="no_next_thread">No next thread</string>
+    <string name="no_previous_thread">No previous thread</string>
+    <string name="thread_archived">4chan archived this thread</string>
+    <string name="saved_copy">Saved copy</string>
+    <string name="saved_copy_from">Saved copy from %1$s</string>
+    <string name="archived_from">Copy from %1$s</string>
+    <string name="filter_id">ID: %1$s</string>
+    <string name="filtered_by">Filtered: %1$s</string>
+    <string name="post_actions">Post actions</string>
+    <string name="post_not_found">Post not found</string>
+    <string name="go_to_post">Go to post</string>
+    <string name="open_thread">Open thread</string>
+    <string name="copy_text">Copy text</string>
+    <string name="copy_file_url">Copy file URL</string>
+    <string name="share_post_link">Share post link</string>
+    <string name="mark_as_mine">Mark as mine</string>
+    <string name="not_mine">Not mine</string>
+    <string name="only_this_id">Only this ID</string>
+    <string name="file_deleted">File deleted: %1$s</string>
+    <string name="spoiler_image">Spoiler</string>
+    <string name="media_description">%1$s, %2$d×%3$d</string>
+    <plurals name="new_posts">
+        <item quantity="one">%d new post</item>
+        <item quantity="other">%d new posts</item>
+    </plurals>
+    <plurals name="earlier_posts">
+        <item quantity="one">%d earlier post</item>
+        <item quantity="other">%d earlier posts</item>
+    </plurals>
+    <plurals name="more_replies">
+        <item quantity="one">%d more reply</item>
+        <item quantity="other">%d more replies</item>
+    </plurals>
+    <plurals name="replying_to">
+        <item quantity="one">Replying to %d post</item>
+        <item quantity="other">Replying to %d posts</item>
+    </plurals>
+    <plurals name="replies_to_you">
+        <item quantity="one">%d reply to you</item>
+        <item quantity="other">%d replies to you</item>
+    </plurals>
+    <string name="open_link">Open this link?</string>
+    <string name="link_preview">Preview</string>
+    <string name="link_preview_none">That page has no summary</string>
+    <string name="link_trust">Always open links to %1$s</string>
+
+    <!-- The files of a thread, and one file full screen -->
+    <string name="gallery">Files in this thread</string>
+    <string name="images">Images</string>
+    <string name="videos">Videos</string>
+    <string name="with_sound">With sound</string>
+    <string name="silent">Silent</string>
+    <string name="search_filenames">Search file names</string>
+    <string name="no_files">No files match</string>
+    <string name="save_all">Save all</string>
+    <string name="save_to_vault">Save to vault</string>
+    <string name="remove_from_vault">Remove from vault</string>
+    <string name="saved">Saved</string>
+    <string name="save_queued">Waiting to be saved</string>
+    <string name="save_failed">Couldn\'t save. Tap to try again</string>
+    <string name="moved_to_trash">Moved to the trash</string>
+    <string name="load_size">Load (%1$s)</string>
+    <string name="not_on_phone">This file is not on the phone</string>
+    <string name="file_not_available">Couldn\'t get the file</string>
+    <string name="video_failed">This video can\'t be played</string>
+    <string name="has_sound">Has sound</string>
+    <string name="no_sound">No sound</string>
+    <string name="sound_post">sound</string>
+    <string name="mute">Mute</string>
+    <string name="unmute">Unmute</string>
+    <string name="media_play">Play</string>
+    <string name="media_pause">Pause</string>
+    <string name="media_pip_previous">Previous</string>
+    <string name="media_pip_next">Next</string>
+    <string name="auto_advance">Play the next one by itself</string>
+    <string name="picture_in_picture">Picture-in-picture</string>
+    <string name="save_to_gallery">Copy to the gallery</string>
+    <string name="saved_to_gallery">Copied to the gallery</string>
+
+    <!-- Watching -->
+    <string name="history">History</string>
+    <string name="checking">Checking %1$d of %2$d boards</string>
+    <string name="pin">Pin to the top</string>
+    <string name="unpin">Unpin</string>
+    <string name="pinned">Pinned</string>
+    <string name="badge_archived">Archived</string>
+    <string name="badge_gone">Gone</string>
+    <string name="sort_unread">Unread first</string>
+    <string name="sort_activity">Last activity</string>
+    <string name="sort_added">Date added</string>
+    <string name="remove_gone">Remove threads that are gone</string>
+    <string name="nothing_watched">Nothing watched yet</string>
+    <string name="nothing_watched_hint">Open a thread and tap the bookmark. It shows up here with its new replies, and its text stays on your phone.</string>
+    <string name="no_longer_watching">No longer watching</string>
+    <plurals name="unread">
+        <item quantity="one">%d unread reply</item>
+        <item quantity="other">%d unread replies</item>
+    </plurals>
+    <string name="search_history">Search history</string>
+    <string name="clear_history">Clear history</string>
+    <string name="clear_history_text">This forgets every thread you have read, and where you were in it. It can\'t be undone.</string>
+    <string name="no_history">No history yet</string>
+    <string name="no_history_hint">Threads you read show up here.</string>
+    <string name="history_off">History is off</string>
+    <string name="history_off_hint">New threads aren\'t noted. You can turn it back on in Settings.</string>
+    <string name="removed_from_history">Removed from history</string>
+    <string name="today">Today</string>
+    <string name="yesterday">Yesterday</string>
+    <string name="this_week">This week</string>
+    <string name="older">Older</string>
+
+    <!-- Vault -->
+    <string name="search_vault">Search files and saved posts</string>
+    <string name="threads">Threads</string>
+    <string name="vault_empty">Your vault is empty</string>
+    <string name="vault_empty_hint">Hold a picture in a thread, or tap the download button in the viewer, and it lands here.</string>
+    <string name="found_files">Files</string>
+    <string name="found_posts">Posts</string>
+    <string name="no_kept_threads">No saved threads yet</string>
+    <string name="no_kept_threads_hint">The text of a thread is kept when you watch it or save something from it. It stays readable after 4chan drops it.</string>
+    <string name="kept_thread_deleted">Saved text deleted</string>
+    <string name="imported">Added from this phone</string>
+    <string name="unsorted">Unsorted</string>
+    <string name="shuffle">Shuffle</string>
+    <string name="add_files">Add files from this phone</string>
+    <string name="select_all">Select all</string>
+    <plurals name="selected">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+    <plurals name="trashed">
+        <item quantity="one">Moved %d file to the trash</item>
+        <item quantity="other">Moved %d files to the trash</item>
+    </plurals>
+    <plurals name="added_files">
+        <item quantity="one">Added %d file</item>
+        <item quantity="other">Added %d files</item>
+    </plurals>
+    <string name="trash">Trash</string>
+    <string name="trash_empty">The trash is empty</string>
+    <string name="trash_hint">Deleted files stay here for a week. After that they are gone, also from Nextcloud.</string>
+    <string name="restore">Restore</string>
+    <string name="empty_trash">Empty the trash</string>
+    <plurals name="delete_for_good">
+        <item quantity="one">%d file will be deleted for good, also from Nextcloud.</item>
+        <item quantity="other">%d files will be deleted for good, also from Nextcloud.</item>
+    </plurals>
+
+    <!-- Moving the 2.x folder in -->
+    <string name="import_title">Move your old vault in</string>
+    <plurals name="import_text">
+        <item quantity="one">Yotsuba used to keep your files in a shared folder named Yotsuba. %d file is still there. Pick that folder once and it moves into the app. The original is deleted after its copy has been checked.</item>
+        <item quantity="other">Yotsuba used to keep your files in a shared folder named Yotsuba. %d files are still there. Pick that folder once and they move into the app. Each original is deleted after its copy has been checked.</item>
+    </plurals>
+    <string name="import_cloud_hint">You can connect Nextcloud first, so every file is backed up as soon as it moves.</string>
+    <string name="import_connect">Connect Nextcloud</string>
+    <string name="import_pick">Pick the folder</string>
+    <string name="import_wrong_folder">That folder is called %1$s. Pick the one called Yotsuba.</string>
+    <string name="import_running">Moving your saved files into the app</string>
+    <plurals name="import_left">
+        <item quantity="one">%d file could not be moved. It is still in the old folder.</item>
+        <item quantity="other">%d files could not be moved. They are still in the old folder.</item>
+    </plurals>
+
+    <!-- Nextcloud -->
+    <string name="nextcloud">Nextcloud</string>
+    <string name="nextcloud_summary">Keep an encrypted copy of your vault on your own server</string>
+    <string name="nextcloud_about">Yotsuba encrypts every file on this phone and uploads it over Wi-Fi. The server only sees unreadable files with random names, in a folder called yotsuba-vault. Leave that folder alone and the sync takes care of the rest.</string>
+    <string name="nextcloud_server">Server address</string>
+    <string name="nextcloud_server_hint">cloud.example.com</string>
+    <string name="nextcloud_server_invalid">That is not a server address. It has to use https.</string>
+    <string name="nextcloud_log_in">Log in</string>
+    <string name="nextcloud_waiting">Finish the login in your browser, then come back here.</string>
+    <string name="nextcloud_open_again">Open the browser again</string>
+    <string name="nextcloud_connecting">Setting up the vault…</string>
+    <string name="nextcloud_unreachable">Couldn\'t reach that server</string>
+    <string name="nextcloud_not_nextcloud">There is no Nextcloud at that address</string>
+    <string name="nextcloud_local_denied">This server is on your home network. Android only lets Yotsuba reach it when you allow access to nearby devices.</string>
+    <string name="nextcloud_account">%1$s on %2$s</string>
+    <string name="nextcloud_log_out">Log out</string>
+    <string name="nextcloud_log_out_text">Uploading stops. Everything on this phone stays, and so does the copy on the server. You need your recovery code to use that copy again.</string>
+    <string name="open_app_settings">Open the app\'s settings</string>
+    <string name="nextcloud_mobile_data">Sync on mobile data</string>
+    <string name="nextcloud_mobile_data_summary">Off, it waits for Wi-Fi.</string>
+    <string name="sync_now">Sync now</string>
+    <string name="sync_done">Up to date, %1$s</string>
+    <string name="sync_never">Not synced yet</string>
+    <plurals name="sync_waiting">
+        <item quantity="one">%d file still to upload</item>
+        <item quantity="other">%d files still to upload</item>
+    </plurals>
+    <string name="sync_comparing">Comparing with Nextcloud</string>
+    <string name="sync_uploading">Uploading to Nextcloud</string>
+    <string name="sync_downloading">Downloading from Nextcloud</string>
+    <string name="cloud_error_signed_out">Nextcloud no longer accepts this login. Log in again.</string>
+    <string name="cloud_error_full">Your Nextcloud is full</string>
+    <string name="cloud_error_offline">Can\'t reach Nextcloud</string>
+    <string name="cloud_error_damaged">Something on the server doesn\'t open with your recovery code</string>
+    <string name="cloud_error_refused">Nextcloud refused some files. The rest is up to date.</string>
+    <string name="cloud_error_server">Nextcloud reported an error. Yotsuba tries again later.</string>
+    <string name="recovery_code">Recovery code</string>
+    <string name="recovery_code_text">Put this in your password manager now. On a new phone it is the only way to open your vault. Without it nobody can, and that includes you.</string>
+    <string name="recovery_code_saved">I saved it</string>
+    <string name="recovery_code_copy">Copy the code</string>
+    <string name="recovery_code_show">Show the recovery code</string>
+    <string name="recovery_code_unsaved">You haven\'t saved your recovery code yet</string>
+    <string name="recovery_code_enter">There is already a vault on this server. Type its recovery code to open it.</string>
+    <string name="recovery_code_wrong">That code doesn\'t open this vault</string>
+    <string name="recovery_code_lost">Lost the code? Delete the folder yotsuba-vault on the server and log in again. That starts an empty vault and uploads what is on this phone.</string>
+    <string name="recovery_code_open">Open the vault</string>
+
+    <!-- Settings -->
+    <string name="settings_look">Look</string>
+    <string name="theme">Theme</string>
+    <string name="theme_system">Follow the system</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="dynamic_color">Colors from your wallpaper</string>
+    <string name="pure_black">Pure black</string>
+    <string name="pure_black_summary">Black backgrounds in the dark theme, for OLED screens</string>
+    <string name="reduce_motion">Reduce motion</string>
+    <string name="reduce_motion_summary">No transitions or list animations</string>
+    <string name="blur_thumbnails">Blur catalog pictures</string>
+    <string name="blur_thumbnails_summary">Tap a picture to see it, tap again to open the thread</string>
+    <string name="settings_hidden_boards">%1$d hidden</string>
+    <string name="settings_reading">Reading</string>
+    <string name="text_size">Text size</string>
+    <string name="text_small">Small</string>
+    <string name="text_default">Default</string>
+    <string name="text_large">Large</string>
+    <string name="text_extra_large">Extra large</string>
+    <string name="line_spacing">Line spacing</string>
+    <string name="spacing_compact">Tight</string>
+    <string name="spacing_relaxed">Loose</string>
+    <string name="preview_greentext">&gt;be me, reading a thread on my phone</string>
+    <string name="preview_line">This is how posts will look.</string>
+    <string name="post_time">Post time</string>
+    <string name="time_relative">How long ago</string>
+    <string name="time_absolute">Date and time</string>
+    <string name="time_both">Both</string>
+    <string name="time_zone">Time zone</string>
+    <string name="zone_phone">This phone</string>
+    <string name="zone_board">4chan (New York)</string>
+    <string name="quote_tap">Tapping a quote</string>
+    <string name="quote_preview">Shows a preview</string>
+    <string name="quote_jump">Jumps to the post</string>
+    <string name="reveal_spoilers">Show spoilers</string>
+    <string name="reveal_spoilers_summary">Text and pictures, without tapping</string>
+    <string name="highlight_gets">Highlight gets</string>
+    <string name="highlight_gets_summary">Tint posts whose number ends in dubs, trips or better</string>
+    <string name="auto_refresh_summary">Look for new posts while a thread is open</string>
+    <string name="collapse_read">Fold what you have read</string>
+    <string name="collapse_read_summary">A watched thread opens at the new posts</string>
+    <string name="settings_watching">Watched threads</string>
+    <string name="check_every">Check every</string>
+    <plurals name="minutes">
+        <item quantity="one">%d minute</item>
+        <item quantity="other">%d minutes</item>
+    </plurals>
+    <plurals name="hours">
+        <item quantity="one">%d hour</item>
+        <item quantity="other">%d hours</item>
+    </plurals>
+    <plurals name="seconds">
+        <item quantity="one">%d second</item>
+        <item quantity="other">%d seconds</item>
+    </plurals>
+    <string name="notify_replies">Notify about new replies</string>
+    <string name="settings_media">Pictures and videos</string>
+    <string name="autoplay">Play videos by themselves</string>
+    <string name="autoplay_always">Always</string>
+    <string name="autoplay_unmetered">On Wi-Fi</string>
+    <string name="autoplay_never">Never</string>
+    <string name="data_saver">Data saver</string>
+    <string name="data_saver_summary">Only thumbnails until you open something</string>
+    <string name="inline_images">Expand pictures in the thread</string>
+    <string name="inline_images_summary">A tap shows the whole picture in place. Videos and gifs still open full screen.</string>
+    <string name="hold_to_save">Hold to save</string>
+    <string name="hold_to_save_summary">Hold a picture in a thread, or the open file, to send it to the vault</string>
+    <string name="keep_screen_on">Keep the screen on during videos</string>
+    <string name="double_tap_seek">Double-tap to skip</string>
+    <string name="double_tap_seek_summary">On the left or right edge of a video</string>
+    <string name="seek_step">Skip by</string>
+    <string name="precache">Load ahead</string>
+    <plurals name="precache_files">
+        <item quantity="one">The next %d file</item>
+        <item quantity="other">The next %d files</item>
+    </plurals>
+    <string name="precache_unmetered">Load ahead on Wi-Fi only</string>
+    <string name="settings_privacy">Privacy</string>
+    <string name="app_lock">Lock the app</string>
+    <string name="app_lock_summary">Asks for your fingerprint, face or PIN</string>
+    <string name="app_lock_unavailable">Set a screen lock on your phone first</string>
+    <string name="app_lock_confirm">Confirm it\'s you</string>
+    <string name="app_lock_delay">Lock again after</string>
+    <string name="app_lock_now">Right away</string>
+    <string name="confirm_links">Ask before opening links</string>
+    <string name="trusted_domains">Always opened without asking</string>
+    <string name="none">None</string>
+    <string name="record_history">Keep a history</string>
+    <string name="keep_history">Forget it after</string>
+    <string name="keep_forever">Never</string>
+    <plurals name="days">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+    <string name="settings_storage">Storage</string>
+    <string name="clear_cache">Clear the cache</string>
+    <string name="cache_cleared">Cache cleared</string>
+    <string name="settings_about">About</string>
+    <string name="version">Version %1$s</string>
+    <string name="version_summary">Source code and new versions on GitHub</string>
+    <string name="attribution">Uses the 4chan API. 4chan is a registered trademark of 4chan LLC, which has nothing to do with this app.</string>
+    <string name="hidden_threads">Hidden threads</string>
+    <string name="no_hidden_threads">No hidden threads</string>
+    <string name="unhide">Show again</string>
+
+    <!-- Filters -->
+    <string name="filters">Filters</string>
+    <string name="no_filters">No filters yet</string>
+    <string name="no_filters_hint">A filter hides or fades threads and posts by subject, text, name, tripcode, flag, ID or file name.</string>
+    <string name="add_filter">Add a filter</string>
+    <string name="edit_filter">Edit filter</string>
+    <string name="filter_deleted">Filter deleted</string>
+    <string name="filter_pattern">Text to look for</string>
+    <string name="filter_regex">Regular expression</string>
+    <string name="filter_regex_invalid">This expression has an error, so the filter matches nothing.</string>
+    <string name="filter_field">Look in</string>
+    <string name="field_subject">Subject</string>
+    <string name="field_comment">Text</string>
+    <string name="field_name">Name</string>
+    <string name="field_tripcode">Tripcode</string>
+    <string name="field_flag">Flag</string>
+    <string name="field_poster_id">Poster ID</string>
+    <string name="field_filename">File name</string>
+    <string name="filter_boards">Boards</string>
+    <string name="filter_boards_hint">g, v, a. Leave empty for all boards</string>
+    <string name="filter_action">A match is</string>
+    <string name="action_hide">Hidden</string>
+    <string name="action_stub">Folded</string>
+    <string name="action_fade">Faded</string>
+    <string name="filter_try">Try it on some text</string>
+    <string name="filter_matches">Matches</string>
+    <string name="filter_no_match">Doesn\'t match</string>
+    <string name="save">Save</string>
+
+    <!-- Lock screen -->
+    <string name="locked">Yotsuba is locked</string>
+    <string name="unlock">Unlock</string>
+    <string name="unlock_title">Unlock Yotsuba</string>
 </resources>

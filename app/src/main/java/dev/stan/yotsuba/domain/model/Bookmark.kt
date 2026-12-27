@@ -32,7 +32,15 @@ data class Bookmark(
     val pinned: Boolean = false,
     /** Catalog last_modified as of the last refresh; falls back to bookmarkedAt for sorting. */
     val lastActivityAt: Long? = null,
+    /**
+     * With auto-save on, every file posted to the thread goes to the vault, also while the
+     * app is closed. This is the last post whose file was taken, so a file the user threw
+     * away does not come back; null means auto-save is off.
+     */
+    val autoSavedUpTo: Long? = null,
 ) {
+    val autoSave: Boolean get() = autoSavedUpTo != null
+
     val displayTitle: String
         get() = threadDisplayTitle(subject, opExcerpt, fallback = "/$board/$threadNo")
 

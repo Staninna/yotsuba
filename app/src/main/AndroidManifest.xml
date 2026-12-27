@@ -1,44 +1,37 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
+
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
-        android:maxSdkVersion="28" />
-    <!-- The media vault lives at /sdcard/Yotsuba/, outside MediaStore's writable roots. -->
-    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
-        tools:ignore="ScopedStorage" />
 
-    <!-- In-app update: fetch the signed APK from GitHub releases and install it
-         over ourselves. UPDATE_PACKAGES_WITHOUT_USER_ACTION is what lets a
-         self-update skip the confirmation dialog on Android 12+. -->
-    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+    <!-- A Nextcloud at home often answers on a private address. Android 17 lets such
+         connections time out without this; the app asks only when the address is private. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
     <!-- App lock: re-use the phone's own unlock (biometrics or PIN) before showing anything. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
-    <!-- Background bookmark refresh posts "N new replies" (Android 13+ asks at runtime). -->
+    <!-- New replies in watched threads, and the progress of a long upload. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <!-- Reverse image search sends a local file straight to Lens; targeting a package needs it declared. -->
-    <queries>
-        <package android:name="com.google.ar.lens" />
-        <package android:name="com.google.android.googlequicksearchbox" />
-    </queries>
+    <!-- The first upload to Nextcloud can take hours; it runs as a data sync service. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
     <application
-        android:name=".YotsubaApplication"
-        android:allowBackup="false"
+        android:name=".YotsubaApp"
+        android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:enableOnBackInvokedCallback="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
-        android:enableOnBackInvokedCallback="true"
         android:supportsRtl="true"
         android:theme="@style/Theme.Yotsuba">
         <activity
             android:name=".MainActivity"
-            android:exported="true"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize|density|uiMode"
+            android:exported="true"
             android:supportsPictureInPicture="true"
             android:theme="@style/Theme.Yotsuba">
             <intent-filter>
@@ -65,17 +58,13 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
-        <receiver
-            android:name=".core.widget.WatchedThreadsWidgetReceiver"
-            android:exported="true"
-            android:label="@string/widget_watched_name">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/watched_threads_widget_info" />
-        </receiver>
+
+        <!-- WorkManager's own service, given the type its long-running work declares. -->
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:foregroundServiceType="dataSync"
+            tools:node="merge" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

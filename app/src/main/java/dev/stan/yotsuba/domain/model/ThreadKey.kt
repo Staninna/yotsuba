@@ -6,5 +6,3 @@ package dev.stan.yotsuba.domain.model
  * boards.
  */
 fun threadKey(board: String, threadNo: Long): String = "$board/$threadNo"
-
-val VaultLocation.key: String get() = threadKey(board, threadNo)

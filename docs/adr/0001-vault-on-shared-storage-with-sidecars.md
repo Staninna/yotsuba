@@ -1,6 +1,6 @@
 # ADR-0001: The vault lives on shared storage, described by sidecars
 
-**Status:** accepted
+**Status:** superseded by [ADR-0004](0004-private-vault-encrypted-copy-on-nextcloud.md) in 3.0
 
 ## Context
 

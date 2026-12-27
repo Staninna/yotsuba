@@ -1,8 +1,7 @@
 package dev.stan.yotsuba.data
 
-import dev.stan.yotsuba.core.network.dto.BoardsDto
-import dev.stan.yotsuba.data.repository.BoardCategories
-import dev.stan.yotsuba.data.repository.toDomain
+import dev.stan.yotsuba.data.net.dto.BoardsDto
+import dev.stan.yotsuba.data.net.toDomain
 import dev.stan.yotsuba.domain.model.BoardCategory
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals

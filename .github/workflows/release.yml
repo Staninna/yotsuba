@@ -21,9 +21,9 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
-      # The in-app updater compares the release tag against the APK's
-      # versionName. If they disagree the app offers an update it already is,
-      # so a mismatch fails the release instead of shipping the confusion.
+      # Obtainium compares the release tag against the APK's versionName. If they
+      # disagree it offers an update that is already installed, so a mismatch
+      # fails the release instead of shipping the confusion.
       - name: Tag must match versionName
         run: |
           version=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts)
@@ -72,8 +72,9 @@ jobs:
       - name: Rename APK
         run: cp app/build/outputs/apk/release/app-release.apk "yotsuba-${GITHUB_REF_NAME}.apk"
 
-      # The vault sidecars are decoded by kotlinx.serialization, whose serializers R8 can
-      # strip without a compile error. Compare what the compiler generated with what R8 kept.
+      # Saved threads and what the sync uploads are decoded by kotlinx.serialization, whose
+      # serializers R8 can strip without a compile error. Compare what the compiler generated
+      # with what R8 kept.
       - name: Every serializer survived R8
         run: ./check-serializers.sh
 
@@ -96,16 +97,16 @@ jobs:
           path: |
             ~/.android/avd/*
             ~/.android/adb*
-          key: avd-34-default-x86_64-pixel_6
+          key: avd-37.2-default-x86_64-pixel_7
 
       - name: Create the AVD snapshot
         if: steps.avd-cache.outputs.cache-hit != 'true'
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: "37.2"
           arch: x86_64
           target: default
-          profile: pixel_6
+          profile: pixel_7
           force-avd-creation: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none
           disable-animations: false
@@ -114,10 +115,10 @@ jobs:
       - name: Smoke-launch the release APK
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: "37.2"
           arch: x86_64
           target: default
-          profile: pixel_6
+          profile: pixel_7
           force-avd-creation: false
           disable-animations: true
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
