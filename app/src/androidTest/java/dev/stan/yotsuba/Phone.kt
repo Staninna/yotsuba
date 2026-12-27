@@ -62,6 +62,7 @@ class Phone(val web: FakeWeb = FakeWeb(), server: MemoryServer = MemoryServer())
     val vault = Vault(
         db.media(), db.cloud(), files, archive,
         fetch = { url, to -> download(url, to) },
+        isOffline = { web.offline },
         scope = scope,
         clock = { now },
     )

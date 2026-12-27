@@ -7,7 +7,9 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.net.InetAddress
 import java.util.concurrent.TimeUnit
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runInterruptible
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -85,12 +87,25 @@ class NextcloudLogin(private val http: OkHttpClient) {
         }
         val reply = json.decodeFromString<LoginReply>(body)
         val server = reply.server.trimEnd('/').asSafeAs(login.pollUrl.toHttpUrl())
-        val user = send(
-            Request.Builder().url("$server/ocs/v2.php/cloud/user?format=json")
-                .header("Authorization", Credentials.basic(reply.loginName, reply.appPassword))
-                .header("OCS-APIRequest", "true"),
-        )
-        return NextcloudAccount(server, reply.loginName, json.decodeFromString<UserReply>(user).ocs.data.id, reply.appPassword)
+        return NextcloudAccount(server, reply.loginName, userId(server, reply), reply.appPassword)
+    }
+
+    /** The server hands out the password only once, so a hiccup right after it must not cost the login. */
+    private suspend fun userId(server: String, login: LoginReply): String {
+        var triesLeft = 3
+        while (true) {
+            try {
+                val user = send(
+                    Request.Builder().url("$server/ocs/v2.php/cloud/user?format=json")
+                        .header("Authorization", Credentials.basic(login.loginName, login.appPassword))
+                        .header("OCS-APIRequest", "true"),
+                )
+                return json.decodeFromString<UserReply>(user).ocs.data.id
+            } catch (e: IOException) {
+                if (--triesLeft == 0) throw e
+                delay(1.seconds)
+            }
+        }
     }
 
     /** Takes the app password back on the server, so a lost phone can't use it. */
@@ -164,7 +179,9 @@ interface RemoteFolder {
 }
 
 /** [RemoteFolder] over WebDAV: `yotsuba-vault` in the user's own files. */
-class NextcloudFolder(private val http: OkHttpClient, private val account: NextcloudAccount) : RemoteFolder {
+class NextcloudFolder(http: OkHttpClient, private val account: NextcloudAccount) : RemoteFolder {
+    /** A redirect is a failure: followed to some login page, a write would look as if it had worked. */
+    private val http = http.newBuilder().followRedirects(false).build()
     private val root: HttpUrl = account.server.toHttpUrl().newBuilder()
         .addPathSegments("remote.php/dav/files").addPathSegment(account.userId).addPathSegment(NAME).build()
 

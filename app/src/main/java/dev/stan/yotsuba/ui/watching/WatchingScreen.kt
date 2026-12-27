@@ -152,6 +152,7 @@ fun WatchingScreen(padding: PaddingValues, reselected: SharedFlow<Unit>) {
                 } else {
                     TopAppBar(
                         scrollBehavior = scroll,
+                        colors = TopAppBarDefaults.topAppBarColors(scrolledContainerColor = MaterialTheme.colorScheme.surface),
                         title = { Title(checking) },
                         actions = {
                             if (tab == WATCHED) WatchedActions(watched, model) else HistoryActions(history, model) { searching = true }
@@ -161,8 +162,9 @@ fun WatchingScreen(padding: PaddingValues, reselected: SharedFlow<Unit>) {
                     )
                 }
                 PrimaryTabRow(tab) {
-                    Tab(tab == WATCHED, onClick = { tab = WATCHED }, text = { Text(stringResource(R.string.watched)) })
-                    Tab(tab == HISTORY, onClick = { tab = HISTORY }, text = { Text(stringResource(R.string.history)) })
+                    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+                    Tab(tab == WATCHED, onClick = { tab = WATCHED }, text = { Text(stringResource(R.string.watched)) }, unselectedContentColor = quiet)
+                    Tab(tab == HISTORY, onClick = { tab = HISTORY }, text = { Text(stringResource(R.string.history)) }, unselectedContentColor = quiet)
                 }
             }
         },
@@ -255,7 +257,7 @@ private fun WatchedList(
             stringResource(R.string.nothing_watched_hint),
         )
     }
-    RefreshBox(refreshing, model::refresh, Modifier.fillMaxSize(), top = padding.calculateTopPadding()) {
+    RefreshBox(refreshing, model::refresh, padding, Modifier.fillMaxSize()) {
         LazyColumn(Modifier.fillMaxSize(), list, contentPadding = padding) {
             items(content.threads, key = { threadKey(it.board, it.threadNo) }) { b ->
                 SwipeToDelete(onDelete = { unwatch(b) }, Modifier.animateItem()) {

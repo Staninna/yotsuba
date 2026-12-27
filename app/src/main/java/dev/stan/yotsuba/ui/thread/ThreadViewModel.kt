@@ -428,6 +428,7 @@ class ThreadViewModel(
         session.update { it.copy(filterPosterId = posterId.takeIf { id -> id != it.filterPosterId }) }
 
     private var highlightJob: Job? = null
+    private var searchJob: Job? = null
 
     /** Scrolls to a post and lights it up for a moment. Closes the sheet: the jump is what was asked for. */
     fun jumpTo(postNo: Long) {
@@ -442,8 +443,19 @@ class ThreadViewModel(
         }
     }
 
-    /** Query and index change together: a stale index must never meet a new query. */
-    fun search(query: String?) = session.update { it.copy(searchQuery = query, searchIndex = 0) }
+    /**
+     * Query and index change together: a stale index must never meet a new query. When the
+     * typing pauses, the first match comes into view.
+     */
+    fun search(query: String?) {
+        session.update { it.copy(searchQuery = query, searchIndex = 0) }
+        searchJob?.cancel()
+        if (query.isNullOrBlank()) return
+        searchJob = viewModelScope.launch {
+            delay(SEARCH_PAUSE_MS)
+            searchStep(0)
+        }
+    }
 
     fun searchStep(delta: Int) {
         val matches = searchMatches(loaded()?.posts ?: return, session.value.searchQuery)
@@ -502,6 +514,7 @@ class ThreadViewModel(
 
     private companion object {
         const val HIGHLIGHT_MS = 1_500L
+        const val SEARCH_PAUSE_MS = 400L
 
         /** How long the list has to sit still before its position is written down. */
         const val SETTLE_MS = 500L

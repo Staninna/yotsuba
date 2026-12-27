@@ -44,6 +44,7 @@ class Vault(
     private val archive: ThreadArchive,
     /** Copies a URL's bytes into a file; throws when it can't. */
     private val fetch: suspend (url: String, to: File) -> Unit,
+    private val isOffline: () -> Boolean,
     private val scope: CoroutineScope,
     /** Asks the system to finish the queue should this process not get to it. */
     private val scheduleFetch: () -> Unit = {},
@@ -159,9 +160,10 @@ class Vault(
         ids.chunked(SQL_ARGS).flatMap { dao.byIds(it) }.forEach { purge(it) }
     }
 
-    /** Empties the trash of everything older than a week. */
+    /** Empties the trash of everything older than a week, and drops files that were never finished. */
     suspend fun purgeExpired() = withContext(Dispatchers.IO) {
         dao.trashedBefore(clock() - SavedMedia.TRASH_MILLIS).forEach { purge(it) }
+        files.deleteUnfinished(clock() - DAY_MILLIS)
     }
 
     private suspend fun purge(row: MediaEntity) {
@@ -206,7 +208,8 @@ class Vault(
             throw e
         } catch (e: Exception) {
             Log.w("Vault", "Fetch failed", e)
-            if (e.toNetworkError() == NetworkError.Offline) return false
+            // One host that can't be reached is that file's trouble; the others may be fine.
+            if (e.toNetworkError() == NetworkError.Offline && isOffline()) return false
             dao.setError(row.id, saveErrorOf(e).name)
         }
         return true
@@ -245,6 +248,7 @@ class Vault(
     private companion object {
         /** SQLite takes at most 999 bound values in one statement on some builds. */
         const val SQL_ARGS = 500
+        const val DAY_MILLIS = 86_400_000L
     }
 }
 

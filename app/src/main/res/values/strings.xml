@@ -249,7 +249,7 @@
     <!-- Vault -->
     <string name="search_vault">Search files and saved posts</string>
     <string name="threads">Threads</string>
-    <string name="vault_empty">Your vault is empty</string>
+    <string name="vault_empty">No files saved yet</string>
     <string name="vault_empty_hint">Hold a picture in a thread, or tap the download button in the viewer, and it lands here.</string>
     <string name="found_files">Files</string>
     <string name="found_posts">Posts</string>
@@ -275,12 +275,12 @@
     </plurals>
     <string name="trash">Trash</string>
     <string name="trash_empty">The trash is empty</string>
-    <string name="trash_hint">Deleted files stay here for a week. After that they are gone, also from Nextcloud.</string>
+    <string name="trash_hint">Deleted files stay here for a week, then they are gone. Copies on Nextcloud go to its own trash.</string>
     <string name="restore">Restore</string>
     <string name="empty_trash">Empty the trash</string>
     <plurals name="delete_for_good">
-        <item quantity="one">%d file will be deleted for good, also from Nextcloud.</item>
-        <item quantity="other">%d files will be deleted for good, also from Nextcloud.</item>
+        <item quantity="one">%d file will be deleted. Its copy on Nextcloud goes to the trash there.</item>
+        <item quantity="other">%d files will be deleted. Their copies on Nextcloud go to the trash there.</item>
     </plurals>
 
     <!-- Moving the 2.x folder in -->
@@ -316,7 +316,7 @@
     <string name="nextcloud_account">%1$s on %2$s</string>
     <string name="nextcloud_log_out">Log out</string>
     <string name="nextcloud_log_out_text">Uploading stops. Everything on this phone stays, and so does the copy on the server. You need your recovery code to use that copy again.</string>
-    <string name="open_app_settings">Open the app\'s settings</string>
+    <string name="allow_access">Allow access</string>
     <string name="nextcloud_mobile_data">Sync on mobile data</string>
     <string name="nextcloud_mobile_data_summary">Off, it waits for Wi-Fi.</string>
     <string name="sync_now">Sync now</string>
@@ -485,4 +485,6 @@
     <string name="locked">Yotsuba is locked</string>
     <string name="unlock">Unlock</string>
     <string name="unlock_title">Unlock Yotsuba</string>
+    <string name="unlock_needs_screen_lock">It opens with your phone\'s screen lock, and this phone has none. Set one and come back.</string>
+    <string name="set_screen_lock">Set a screen lock</string>
 </resources>

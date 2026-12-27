@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -15,6 +16,8 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.stan.yotsuba.AppContainer
@@ -122,6 +125,11 @@ class FlowTest {
         compose.onAllNodes(target).onFirst().performTouchInput { longClick() }
     }
 
+    private fun swipe(label: String, gesture: TouchInjectionScope.() -> Unit) {
+        compose.waitUntilAtLeastOneExists(labelled(label), WAIT)
+        compose.onAllNodes(labelled(label)).onFirst().performTouchInput(gesture)
+    }
+
     private fun type(text: String) {
         compose.waitUntilAtLeastOneExists(hasSetTextAction(), WAIT)
         compose.onAllNodes(hasSetTextAction()).onFirst().performTextInput(text)
@@ -166,6 +174,18 @@ class FlowTest {
         gone("chainring.png")
         tap("Undo")
         see("chainring.png")
+    }
+
+    @Test fun aSwipeAcrossAPictureGoesBackAndDoesNotOpenIt() {
+        open()
+        tap("Bicycles")
+        tap("chainring.png, 64×48")
+        swipe("chainring.png") { swipeLeft() }
+        see(">>101")
+        swipe("chainring.png, 64×48") { swipeRight() }
+        gone(">>101")
+        back()
+        see("Wax your chain")
     }
 
     @Test fun aSavedThreadIsFoundAndReadAfter4chanDroppedIt() {
@@ -230,7 +250,9 @@ class FlowTest {
 
     @Test fun theLockShowsNothingOfTheApp() {
         open(settings = Settings(favouriteBoards = setOf("n"), appLock = true))
-        see("Unlock")
+        see("Yotsuba is locked")
+        // The emulator has no screen lock, so there is nothing to unlock with yet.
+        see("Set a screen lock")
         gone("Bicycles")
         gone("Vault")
         activity!!.onActivity { app.lock.unlock() }

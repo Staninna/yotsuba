@@ -291,7 +291,7 @@ interface CloudDao {
         "UPDATE threads SET remoteId = :remoteId, uploadedAt = :at, " +
             "dirty = CASE WHEN takenAt = :takenAt THEN 0 ELSE 1 END WHERE board = :board AND threadNo = :threadNo",
     )
-    suspend fun markThreadUploaded(board: String, threadNo: Long, remoteId: String, takenAt: Long, at: Long)
+    suspend fun markThreadUploaded(board: String, threadNo: Long, remoteId: String, takenAt: Long, at: Long): Int
 
     @Query("UPDATE threads SET dirty = 1, uploadedAt = NULL, remoteId = NULL WHERE remoteId = :remoteId")
     suspend fun forgetThreadUpload(remoteId: String)

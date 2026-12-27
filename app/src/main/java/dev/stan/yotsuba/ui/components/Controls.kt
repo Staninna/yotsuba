@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,6 +30,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -84,6 +86,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import dev.stan.yotsuba.R
@@ -150,6 +153,8 @@ fun SearchField(
             unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         ),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        // The results are there already; the key only has to get the keyboard off them.
+        keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
         modifier = modifier,
     )
 }
@@ -340,10 +345,29 @@ fun Sheet(onDismiss: () -> Unit, tall: Boolean = false, content: @Composable Col
     }
 }
 
-/** Pull to refresh with the expressive indicator, clear of a top bar [top] high. */
+/**
+ * This padding and a bit more. A bar that slides away changes a Scaffold's padding on every
+ * frame; summed here, during layout, that moves the list and recomposes nothing.
+ */
+fun PaddingValues.plus(horizontal: Dp = 0.dp, top: Dp = 0.dp, bottom: Dp = 0.dp): PaddingValues = MorePadding(this, horizontal, top, bottom)
+
+private data class MorePadding(val base: PaddingValues, val horizontal: Dp, val top: Dp, val bottom: Dp) : PaddingValues {
+    override fun calculateLeftPadding(layoutDirection: LayoutDirection) = base.calculateLeftPadding(layoutDirection) + horizontal
+    override fun calculateRightPadding(layoutDirection: LayoutDirection) = base.calculateRightPadding(layoutDirection) + horizontal
+    override fun calculateTopPadding() = base.calculateTopPadding() + top
+    override fun calculateBottomPadding() = base.calculateBottomPadding() + bottom
+}
+
+/** Pull to refresh with the expressive indicator, clear of the bars that take up [padding]. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun RefreshBox(refreshing: Boolean, onRefresh: () -> Unit, modifier: Modifier = Modifier, top: Dp = 0.dp, content: @Composable BoxScope.() -> Unit) {
+fun RefreshBox(
+    refreshing: Boolean,
+    onRefresh: () -> Unit,
+    padding: PaddingValues,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit,
+) {
     val state = rememberPullToRefreshState()
     val haptics = rememberHaptics()
     PullToRefreshBox(
@@ -351,7 +375,7 @@ fun RefreshBox(refreshing: Boolean, onRefresh: () -> Unit, modifier: Modifier = 
         onRefresh = { haptics.tick(); onRefresh() },
         state = state,
         indicator = {
-            PullToRefreshDefaults.LoadingIndicator(state, refreshing, Modifier.align(Alignment.TopCenter).padding(top = top))
+            PullToRefreshDefaults.LoadingIndicator(state, refreshing, Modifier.align(Alignment.TopCenter).padding(padding))
         },
         modifier = modifier,
         content = content,

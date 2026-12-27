@@ -26,6 +26,12 @@ class ArchiveMappingTest {
         assertNull(parseFoolFuukaThread(fixture("foolfuuka_error.json")))
     }
 
+    @Test fun `a post written on the archive itself is left out, it borrows a real one's number`() {
+        val reply = """{"1":{"op":{"num":"1"},"posts":{"2":{"num":"2","subnum":"0"},"2_1":{"num":"2","subnum":"1"}}}}"""
+        val dto = parseFoolFuukaThread(json.decodeFromString(JsonObject.serializer(), reply))!!
+        assertEquals(listOf(1L to 0, 2L to 0), dto.posts.map { it.num to it.subnum })
+    }
+
     @Test fun `a foolfuuka thread maps to posts in number order`() {
         val dto = parseFoolFuukaThread(fixture("foolfuuka_thread.json"))!!
         val details = dto.toThreadDetails("a", ArchiveSource.DESU)

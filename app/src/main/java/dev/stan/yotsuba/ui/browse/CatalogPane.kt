@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -59,7 +57,6 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -81,6 +78,7 @@ import dev.stan.yotsuba.ui.components.RefreshBox
 import dev.stan.yotsuba.ui.components.Sheet
 import dev.stan.yotsuba.ui.components.SheetRow
 import dev.stan.yotsuba.ui.components.SheetTitle
+import dev.stan.yotsuba.ui.components.plus
 import dev.stan.yotsuba.ui.components.Thumbnail
 import dev.stan.yotsuba.ui.components.copy
 import dev.stan.yotsuba.ui.components.errorText
@@ -117,7 +115,7 @@ fun CatalogPane(
             )
         }
         RefreshErrors(s, model, snackbar)
-        RefreshBox(s.refreshing, { model.refresh() }, Modifier.fillMaxSize(), top = padding.calculateTopPadding()) {
+        RefreshBox(s.refreshing, { model.refresh() }, padding, Modifier.fillMaxSize()) {
             when {
                 s.entries.isNotEmpty() -> Entries(s, grid, padding, actions, model::closeAbout, board)
                 !s.query.isNullOrBlank() -> NoMatches(s.query, Modifier.padding(padding))
@@ -167,7 +165,6 @@ private fun Entries(
     onCloseAbout: () -> Unit,
     board: String,
 ) {
-    val direction = LocalLayoutDirection.current
     val gap = if (s.layout == CatalogLayout.LIST) 2.dp else 8.dp
     LazyVerticalGrid(
         state = grid,
@@ -176,12 +173,7 @@ private fun Entries(
             CatalogLayout.COMFORTABLE -> GridCells.Adaptive(340.dp)
             CatalogLayout.LIST -> GridCells.Fixed(1)
         },
-        contentPadding = PaddingValues(
-            start = padding.calculateStartPadding(direction) + 8.dp,
-            end = padding.calculateEndPadding(direction) + 8.dp,
-            top = padding.calculateTopPadding() + 8.dp,
-            bottom = padding.calculateBottomPadding() + 16.dp,
-        ),
+        contentPadding = padding.plus(horizontal = 8.dp, top = 8.dp, bottom = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(gap),
         verticalArrangement = Arrangement.spacedBy(gap),
         modifier = Modifier.fillMaxSize(),

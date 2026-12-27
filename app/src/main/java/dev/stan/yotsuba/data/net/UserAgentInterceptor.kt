@@ -17,9 +17,4 @@ class UserAgentInterceptor(
         if (request.url.host !in hosts) return chain.proceed(request)
         return chain.proceed(request.newBuilder().header("User-Agent", userAgent).build())
     }
-
-    companion object {
-        /** `Yotsuba/<version> (+<repo url>)`, so an operator reading logs can find the source. */
-        fun forApp(versionName: String, repo: String): String = "Yotsuba/$versionName (+https://github.com/$repo)"
-    }
 }

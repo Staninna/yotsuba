@@ -47,6 +47,16 @@ data class LegacyFileMeta(
     val soundUrl: String? = null,
 )
 
+/** `.trash/index.json`: where 2.x's deleted files came from. */
+@Serializable
+data class LegacyTrash(val items: List<Item> = emptyList()) {
+    @Serializable
+    data class Item(val entity: Row, val fileMeta: LegacyFileMeta? = null, val trashFile: String = "", val trashedAt: Long = 0)
+
+    @Serializable
+    data class Row(val board: String? = null, val threadNo: Long? = null, val subject: String? = null)
+}
+
 /** The old folder, as little of a file system as the import needs. */
 interface OldFolder {
     data class Entry(val id: String, val name: String, val isDirectory: Boolean, val size: Long, val modifiedAt: Long)
@@ -118,15 +128,20 @@ class LegacyImport(
 
     suspend fun run(folder: OldFolder, onProgress: suspend (moved: Int) -> Unit = {}): Result = withContext(io) {
         val run = Run(folder, onProgress)
-        for (board in folder.list(folder.root).filter { it.isDirectory && !it.name.startsWith(".") }) {
+        val directories = folder.list(folder.root).filter { it.isDirectory }
+        for (board in directories.filter { !it.name.startsWith(".") }) run.attempt(board) {
             // Unsorted files lie directly in their bucket; everything else in a folder per thread.
             if (board.name == SavedMedia.UNSORTED_BOARD) {
                 run.thread(board, board.name)
             } else {
-                folder.list(board).filter { it.isDirectory && !it.name.startsWith(".") }.forEach { run.thread(it, board.name) }
+                folder.list(board).filter { it.isDirectory && !it.name.startsWith(".") }.forEach { thread ->
+                    run.attempt(thread) { run.thread(thread, board.name) }
+                }
                 run.deleteIfEmpty(board)
             }
         }
+        // Last, so a file that was deleted once and saved again is known by then.
+        directories.filter { it.name == TRASH }.forEach { run.attempt(it) { run.trash(it) } }
         if (run.failed == 0) cloud.legacyVaultDone()
         Result(run.moved, run.failed)
     }
@@ -134,6 +149,39 @@ class LegacyImport(
     private inner class Run(private val folder: OldFolder, private val onProgress: suspend (Int) -> Unit) {
         var moved = 0
         var failed = 0
+
+        /** What goes wrong with one file or folder is counted, and the rest goes on. */
+        suspend fun attempt(entry: OldFolder.Entry, work: suspend () -> Unit) {
+            try {
+                work()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("LegacyImport", "Left ${entry.name} behind", e)
+                failed++
+            }
+        }
+
+        /** Files deleted in 2.x stay deleted: they move to the trash here, with what is left of their week. */
+        suspend fun trash(directory: OldFolder.Entry) {
+            val (index, trashed) = folder.list(directory).filter { !it.isDirectory }.partition { it.name == TRASH_INDEX }
+            val items = index.firstNotNullOfOrNull { read<LegacyTrash>(it) }?.items.orEmpty()
+                .associateBy { it.trashFile.substringAfterLast('/') }
+            val failedBefore = failed
+            trashed.forEach { file ->
+                val item = items[file.name]
+                val origin = Origin(
+                    board = item?.entity?.board ?: SavedMedia.UNSORTED_BOARD,
+                    threadNo = item?.entity?.threadNo ?: 0,
+                    subject = item?.entity?.subject,
+                    file = item?.fileMeta,
+                    trashedAt = item?.trashedAt ?: System.currentTimeMillis(),
+                )
+                // 2.x put a number in front of the name, so that no two collide.
+                attempt(file) { move(file, file.name.substringAfter('_'), origin) }
+            }
+            if (failed == failedBefore) folder.delete(directory)
+        }
 
         suspend fun thread(directory: OldFolder.Entry, boardName: String) {
             val entries = folder.list(directory)
@@ -154,15 +202,10 @@ class LegacyImport(
             val sidecars = metaFiles + postsFiles
             entries.filter { !it.isDirectory && !it.name.startsWith(".") && it !in sidecars }.forEach { file ->
                 val described = metas.firstNotNullOfOrNull { m -> m.files.firstOrNull { it.fileName == file.name } }
-                try {
-                    move(file, described, board, threadNo, meta?.subject)
+                attempt(file) {
+                    move(file, file.name, Origin(board, threadNo, meta?.subject, described))
                     moved++
                     onProgress(moved)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    Log.w("LegacyImport", "Left a file behind", e)
-                    failed++
                 }
             }
             if (failed > failedBefore) return
@@ -177,15 +220,19 @@ class LegacyImport(
             if (folder.list(directory).isEmpty()) folder.delete(directory)
         }
 
-        private suspend fun move(file: OldFolder.Entry, meta: LegacyFileMeta?, board: String, threadNo: Long, subject: String?) {
+        private suspend fun move(file: OldFolder.Entry, name: String, origin: Origin) {
+            // A download 2.x never finished: there is nothing in it to keep.
+            if (file.size == 0L && folder.open(file).use { it.read() } == -1) return folder.delete(file)
             // Moved before, but the process died before the original was gone; or saved again in 3.0.
-            val known = meta?.url?.let { media.byUrl(it) }
+            val known = origin.file?.url?.let { media.byUrl(it) }
             if (known == null || !known.onPhone && known.uploadedAt == null) {
                 if (known != null) media.delete(known.id)
                 val id = VaultFiles.newId()
-                val ext = extensionOf(file.name)
+                val ext = extensionOf(name)
                 val probe = files.store(id, ext) { target -> copyChecked(file, target) }
-                if (media.insert(rowFor(id, ext, file, meta, board, threadNo, subject, probe)) == -1L) {
+                val row = rowFor(id, name.dropLast(ext.length), ext, file, origin, probe)
+                // Deleted in 2.x and asked for again since: then it is wanted.
+                if (media.insert(if (known == null) row else row.copy(trashedAt = known.trashedAt)) == -1L) {
                     files.delete(id, ext)
                     throw IOException("no row for ${file.name}")
                 }
@@ -209,19 +256,16 @@ class LegacyImport(
             }
         }
 
-        private fun rowFor(
-            id: String, ext: String, file: OldFolder.Entry, meta: LegacyFileMeta?,
-            board: String, threadNo: Long, subject: String?, probe: Probe,
-        ): MediaEntity {
-            val name = file.name.dropLast(ext.length)
+        private fun rowFor(id: String, name: String, ext: String, file: OldFolder.Entry, origin: Origin, probe: Probe): MediaEntity {
+            val meta = origin.file
             val named = NUMBERED.matchEntire(name)
             return MediaEntity(
                 id = id,
                 sourceUrl = meta?.url,
-                board = board,
-                threadNo = threadNo,
+                board = origin.board,
+                threadNo = origin.threadNo,
                 postNo = meta?.postNo ?: named?.groupValues?.get(1)?.toLongOrNull(),
-                subject = subject,
+                subject = origin.subject,
                 filename = meta?.originalFilename ?: named?.groupValues?.get(2) ?: name,
                 ext = ext,
                 width = probe.width ?: meta?.width ?: 0,
@@ -234,6 +278,7 @@ class LegacyImport(
                 soundUrl = meta?.soundUrl,
                 spoiler = meta?.spoiler ?: false,
                 onPhone = true,
+                trashedAt = origin.trashedAt,
             )
         }
 
@@ -246,8 +291,19 @@ class LegacyImport(
         }
     }
 
+    /** What 2.x knew about a file and the thread around it. */
+    private class Origin(
+        val board: String,
+        val threadNo: Long,
+        val subject: String?,
+        val file: LegacyFileMeta?,
+        val trashedAt: Long? = null,
+    )
+
     companion object {
         const val FOLDER_NAME = "Yotsuba"
+        private const val TRASH = ".trash"
+        private const val TRASH_INDEX = "index.json"
         private const val META = "meta"
         private const val POSTS = "posts"
         private const val THUMBS = ".thumbs"

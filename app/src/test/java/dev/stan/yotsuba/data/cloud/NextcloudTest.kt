@@ -38,9 +38,11 @@ class NextcloudTest {
         assertEquals("token=tok", server.takeRequest().body?.utf8())
 
         answer(200, """{"server":"$base/","loginName":"me@example.com","appPassword":"secret"}""")
+        // The password comes only once, so one bad answer after it is asked again.
+        answer(503)
         answer(200, """{"ocs":{"meta":{},"data":{"id":"user1","email":null}}}""")
         assertEquals(NextcloudAccount(base, "me@example.com", "user1", "secret"), login.poll(pending))
-        server.takeRequest()
+        repeat(2) { server.takeRequest() }
         val whoAmI = server.takeRequest()
         assertEquals(Credentials.basic("me@example.com", "secret"), whoAmI.headers["Authorization"])
         assertEquals("true", whoAmI.headers["OCS-APIRequest"])

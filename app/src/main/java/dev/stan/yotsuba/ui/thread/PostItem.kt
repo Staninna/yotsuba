@@ -169,7 +169,9 @@ private fun postColor(post: ThreadPost, ui: PostUiState, highlightGets: Boolean)
     val scheme = MaterialTheme.colorScheme
     val repeats = if (highlightGets) repeatingTail(post.no) else 1
     return when {
-        ui.highlighted -> scheme.tertiaryContainer
+        // A tint and not the container color, which is light in some dark themes: a post has
+        // links, names and quotes in colors of their own that have to stay readable on it.
+        ui.highlighted -> scheme.tertiary.copy(alpha = 0.25f).compositeOver(scheme.surface)
         repeats >= 2 -> scheme.tertiary.copy(alpha = (0.08f * (repeats - 1)).coerceAtMost(0.4f)).compositeOver(scheme.surface)
         post.isOp -> scheme.surfaceContainerLow
         else -> scheme.surface

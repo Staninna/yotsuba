@@ -5,7 +5,8 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.VectorConverter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -25,14 +26,17 @@ import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,6 +53,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.work.WorkInfo
@@ -69,11 +74,8 @@ import dev.stan.yotsuba.ui.viewer.vaultKey
 /** One file. [selected] is null while nothing is being selected. */
 @Composable
 fun MediaTile(media: SavedMedia, picture: Any?, selected: Boolean?, onClick: () -> Unit, onHold: (() -> Unit)? = null) {
-    val inset by animateDpAsState(
-        if (selected == true) 10.dp else 0.dp,
-        MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "selected",
-    )
+    // Outside of selecting there is nothing to animate, and a grid scrolls lighter without.
+    val inset = if (selected == null) 0.dp else selectionInset(selected)
     Box(
         Modifier
             .aspectRatio(1f)
@@ -110,6 +112,15 @@ fun MediaTile(media: SavedMedia, picture: Any?, selected: Boolean?, onClick: () 
             )
         }
     }
+}
+
+/** How far a tile shrinks inside its square. It starts at zero, so the first one picked moves too. */
+@Composable
+private fun selectionInset(selected: Boolean): Dp {
+    val inset = remember { Animatable(0.dp, Dp.VectorConverter) }
+    val spec = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
+    LaunchedEffect(selected) { inset.animateTo(if (selected) 10.dp else 0.dp, spec) }
+    return inset.value
 }
 
 /** What the sync is doing, or what it needs. */
@@ -209,7 +220,11 @@ fun ImportCard(old: OldVault) {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { picker.launch(OLD_FOLDER) }) { Text(stringResource(R.string.import_pick)) }
-                if (!old.cloudReady) OutlinedButton(onClick = nav::nextcloud) { Text(stringResource(R.string.import_connect)) }
+                if (!old.cloudReady) {
+                    OutlinedButton(onClick = nav::nextcloud, colors = ButtonDefaults.outlinedButtonColors(contentColor = LocalContentColor.current)) {
+                        Text(stringResource(R.string.import_connect))
+                    }
+                }
             }
         }
     }

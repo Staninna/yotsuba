@@ -83,6 +83,7 @@ class AppContainer(
         files = files,
         archive = archive,
         fetch = media::copy,
+        isOffline = { connectivity.current() == NetworkStatus.Offline },
         scope = scope,
         scheduleFetch = { work.fetchSaves() },
     )
@@ -134,7 +135,9 @@ class AppContainer(
 
     companion object {
         const val REPOSITORY = "https://github.com/Staninna/yotsuba"
-        private const val USER_AGENT = "Yotsuba/${BuildConfig.VERSION_NAME} (+$REPOSITORY)"
+
+        /** Without the repository's address: that would put its owner's name in every request. */
+        private const val USER_AGENT = "Yotsuba/${BuildConfig.VERSION_NAME}"
         private val SYNC_DELAY = 10.seconds
 
         private fun Context.preferences(name: String): DataStore<Preferences> =

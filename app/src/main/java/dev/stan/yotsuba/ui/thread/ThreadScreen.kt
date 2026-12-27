@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
@@ -77,7 +75,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -102,6 +99,7 @@ import dev.stan.yotsuba.ui.components.LoadContent
 import dev.stan.yotsuba.ui.components.LocalApp
 import dev.stan.yotsuba.ui.components.RefreshBox
 import dev.stan.yotsuba.ui.components.SearchField
+import dev.stan.yotsuba.ui.components.plus
 import dev.stan.yotsuba.ui.components.copy
 import dev.stan.yotsuba.ui.components.errorText
 import dev.stan.yotsuba.ui.components.openUrl
@@ -188,19 +186,10 @@ fun ThreadScreen(board: String, threadNo: Long, postNo: Long?, lastViewed: Long?
             }
         },
     ) { padding ->
-        val direction = LocalLayoutDirection.current
-        Box(
-            Modifier
-                .fillMaxSize()
-                .padding(start = padding.calculateStartPadding(direction), end = padding.calculateEndPadding(direction))
-                .siblingSwipe(board, threadNo, nav, haptics, snackbar),
-        ) {
+        Box(Modifier.fillMaxSize().siblingSwipe(board, threadNo, nav, haptics, snackbar)) {
             LoadContent(state, model::retry) { s ->
-                RefreshBox(s.refreshing, model::refresh, Modifier.fillMaxSize(), top = padding.calculateTopPadding()) {
-                    ThreadList(
-                        s, list, listActions, model,
-                        PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 88.dp),
-                    )
+                RefreshBox(s.refreshing, model::refresh, padding, Modifier.fillMaxSize()) {
+                    ThreadList(s, list, listActions, model, padding.plus(bottom = 88.dp))
                 }
                 val firstNew = s.rows.indexOfFirst { it is ThreadRow.NewPostsDivider }
                 HorizontalFloatingToolbar(

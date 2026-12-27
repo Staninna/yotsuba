@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.annotation.StringRes
@@ -25,8 +26,10 @@ import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -177,20 +180,24 @@ private fun Busy(@StringRes text: Int) = Column(
 @Composable
 private fun CodeForm(@StringRes problem: Int?, onOpen: (String) -> Unit, onLogOut: () -> Unit) {
     var code by rememberSaveable { mutableStateOf("") }
+    // What was said about the last try goes when the next one is being typed.
+    var tried by rememberSaveable { mutableStateOf("") }
+    val shown = problem.takeIf { code == tried }
+    fun open() { tried = code; onOpen(code) }
     Paragraph(stringResource(R.string.recovery_code_enter))
     OutlinedTextField(
         value = code,
         onValueChange = { code = it },
         label = { Text(stringResource(R.string.recovery_code)) },
-        isError = problem != null,
-        supportingText = problem?.let { { Text(stringResource(it)) } },
+        isError = shown != null,
+        supportingText = shown?.let { { Text(stringResource(it)) } },
         textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
         // As a password, so no keyboard learns it and a password manager may offer to fill it in.
         keyboardOptions = KeyboardOptions(KeyboardCapitalization.Characters, false, KeyboardType.Password, ImeAction.Go),
-        keyboardActions = KeyboardActions(onGo = { onOpen(code) }),
+        keyboardActions = KeyboardActions(onGo = { open() }),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
     )
-    Button(onClick = { onOpen(code) }, enabled = code.isNotBlank(), modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
+    Button(onClick = ::open, enabled = code.isNotBlank(), modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
         Text(stringResource(R.string.recovery_code_open))
     }
     Paragraph(stringResource(R.string.recovery_code_lost))
@@ -221,13 +228,21 @@ private fun Connected(
 
     problem?.let { Paragraph(stringResource(it), error = true) }
     if (blocked) {
+        val activity = LocalActivity.current
+        val ask = rememberLauncherForActivityResult(RequestPermission()) { granted ->
+            if (granted) {
+                model.checkBlocked()
+                model.syncNow()
+            } else if (activity?.shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_LOCAL_NETWORK) == false) {
+                // Refused for good: Android no longer asks, and only its own settings can change it.
+                context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
+            }
+        }
         Paragraph(stringResource(R.string.nextcloud_local_denied), error = true)
         TextButton(
-            onClick = {
-                context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
-            },
+            onClick = { ask.launch(Manifest.permission.ACCESS_LOCAL_NETWORK) },
             modifier = Modifier.padding(horizontal = 16.dp),
-        ) { Text(stringResource(R.string.open_app_settings)) }
+        ) { Text(stringResource(R.string.allow_access)) }
     }
     if (!record.codeSaved) RecoveryCodeCard(code, snackbar, onSaved = model::codeSaved)
     Group {
@@ -291,13 +306,19 @@ private fun RecoveryCodeCard(code: String, snackbar: SnackbarHostState, onSaved:
     ) {
         Column(Modifier.padding(20.dp), Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.recovery_code), style = MaterialTheme.typography.titleMedium)
-            Text(code, style = MaterialTheme.typography.titleLarge, fontFamily = FontFamily.Monospace)
+            // Four groups to a line, or the line breaks inside one.
+            Text(code.chunked(20).joinToString("\n"), style = MaterialTheme.typography.titleLarge, fontFamily = FontFamily.Monospace)
             Text(stringResource(R.string.recovery_code_text), style = MaterialTheme.typography.bodyMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { scope.launch { clipboard.copySecret(code); snackbar.say(copied) } }) {
                     Text(stringResource(R.string.recovery_code_copy))
                 }
-                if (onSaved != null) TextButton(onClick = onSaved) { Text(stringResource(R.string.recovery_code_saved)) }
+                if (onSaved != null) {
+                    // The default is the primary color, which barely shows on this card.
+                    TextButton(onClick = onSaved, colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current)) {
+                        Text(stringResource(R.string.recovery_code_saved))
+                    }
+                }
             }
         }
     }

@@ -33,7 +33,7 @@ class VaultFiles(private val root: File, private val probeVideo: (File, File) ->
     suspend fun store(id: String, ext: String, write: suspend (File) -> Unit): Probe {
         media.mkdirs()
         stills.mkdirs()
-        val tmp = File(media, "$id.part")
+        val tmp = File(media, "$id.$PART")
         try {
             write(tmp)
             if (tmp.length() == 0L) throw IOException("empty file")
@@ -50,6 +50,11 @@ class VaultFiles(private val root: File, private val probeVideo: (File, File) ->
         still(id).delete()
     }
 
+    /** Removes what a process that died halfway through [store] left behind before [before]. */
+    fun deleteUnfinished(before: Long) {
+        media.listFiles { file -> file.extension == PART && file.lastModified() < before }?.forEach { it.delete() }
+    }
+
     private fun imageBounds(file: File): Probe {
         val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         runCatching { BitmapFactory.decodeFile(file.path, options) }
@@ -57,6 +62,7 @@ class VaultFiles(private val root: File, private val probeVideo: (File, File) ->
     }
 
     companion object {
+        private const val PART = "part"
         private val random = SecureRandom()
 
         /** 32 random hex digits: a name that says nothing and never repeats. */

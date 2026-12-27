@@ -75,7 +75,7 @@ class LegacyImportTest {
         assertEquals(77L, phone.archive.takenAt("g", 100))
         assertEquals(1, phone.archive.search("trackpoint").size)
 
-        assertEquals("only 2.x's trash is left", setOf(".trash/index.json"), left())
+        assertEquals("nothing is left", emptySet<String>(), left())
         assertFalse(File(root, "g").exists())
         assertNull(phone.db.cloud().legacyVault().first())
     }
@@ -92,7 +92,40 @@ class LegacyImportTest {
         assertEquals(LegacyImport.Result(moved = 3, failed = 0), phone.import.run(folder))
         assertEquals(setOf("cat: the original", "dog", "loose"), phone.media().map { it.filename }.toSet())
         assertEquals(listOf("trackpoints", "only here"), phone.archive.get("g", 100)!!.posts.map { it.body.plainText })
-        assertEquals(setOf(".trash/index.json"), left())
+        assertEquals(emptySet<String>(), left())
+    }
+
+    @Test fun whatWasDeletedIn2xStaysDeletedAndCanStillComeBack() = runBlocking {
+        write(
+            ".trash/index.json",
+            """{"items":[{"entity":{"url":"https://i.4cdn.org/g/2.png","board":"g","threadNo":100,"subject":"Thinkpads","displayName":"102_dog.png",
+                "absolutePath":"x","savedAt":1},"fileMeta":{"fileName":"102_dog.png","postNo":102,"originalFilename":"dog","ext":".png",
+                "url":"https://i.4cdn.org/g/2.png"},"dir":"x","trashFile":"/storage/emulated/0/Yotsuba/.trash/987_102_dog.png","trashedAt":66}]}""",
+        )
+        write(".trash/987_102_dog.png", FakeWeb.PICTURE + 3)
+        write(".trash/988_unknown.png", FakeWeb.PICTURE + 4)
+        assertEquals("the trash does not count", LegacyImport.Result(moved = 3, failed = 0), phone.import.run(folder))
+        val trash = phone.media().filter { it.trashedAt != null }.associateBy { it.filename }
+        assertEquals(setOf("dog", "unknown"), trash.keys)
+        trash.getValue("dog").run { assertEquals(listOf("g", 100L, 102L, 66L), listOf(board, threadNo, postNo, trashedAt)) }
+        assertTrue(trash.values.all { phone.has(it) })
+        assertEquals(emptySet<String>(), left())
+    }
+
+    @Test fun aFolderThatCannotBeReadDoesNotStopTheOthers() = runBlocking {
+        folder.broken = "meta.json"
+        assertEquals(LegacyImport.Result(moved = 1, failed = 1), phone.import.run(folder))
+        assertEquals(listOf("loose"), phone.media().map { it.filename })
+        folder.broken = null
+        assertEquals(LegacyImport.Result(moved = 2, failed = 0), phone.import.run(folder))
+        assertEquals(emptySet<String>(), left())
+    }
+
+    @Test fun anEmptyFileIsNoReasonToStopHalfway() = runBlocking {
+        write("g/100 - Thinkpads/103_never finished.webm", ByteArray(0))
+        assertEquals(0, phone.import.run(folder).failed)
+        assertEquals(3, phone.media().size)
+        assertEquals(emptySet<String>(), left())
     }
 
     @Test fun aFileThatCannotBeCopiedStaysAndTheNextRunFinishes() = runBlocking {
@@ -120,7 +153,7 @@ class LegacyImportTest {
         folder.undeletable = false
         phone.import.run(folder)
         assertEquals(1, phone.media().count { it.sourceUrl == "https://i.4cdn.org/g/1.png" })
-        assertEquals(setOf(".trash/index.json"), left())
+        assertEquals(emptySet<String>(), left())
     }
 
     @Test fun anUnreadableDescriptionCostsOnlyTheDetails() = runBlocking {

@@ -27,7 +27,13 @@ talks to Nextcloud itself over WebDAV, with an app password from the browser log
   one phone, and the backup has to bring them to the next.
 - Seedvault carries the database, settings, login and key. Media is excluded, and the sync downloads
   whatever the database lists and the phone lacks.
-- Deleting puts a file in the trash for a week. Only then does it go, here and on the server.
+- Deleting puts a file in the trash for a week. Only then does it go, here and on the server, where
+  it passes through Nextcloud's own trash: one more place to find it, should a bug delete too much.
+  Superseded texts and settings skip that trash.
+- A key the phone has is kept until the user logs out, also when the server looks empty. It may be
+  the wrong server, and the vault on the right one still needs that key.
+- The newest library on the server wins over a phone that did not write it. That is a new phone, or
+  one restored from a backup older than its last sync.
 
 ## Consequences
 

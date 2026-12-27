@@ -108,6 +108,7 @@ fun BrowseScreen(favourites: List<String>, padding: PaddingValues, reselected: S
                                 selected = index == at,
                                 onClick = { scope.launch { pager.animateScrollToPage(index) } },
                                 text = { Text("/$code/") },
+                                unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }

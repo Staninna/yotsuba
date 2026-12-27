@@ -27,12 +27,17 @@ private const val HORIZONTAL_BIAS = 1.5f
  * Reading the leftovers instead means a drag something else wanted stays theirs, and one
  * nobody wanted always reaches us, including from on top of a reply panel that covers the
  * feed completely.
+ *
+ * Once a drag is clearly sideways it is claimed. A click only gives up when somebody claims
+ * the movement or the finger leaves its bounds, and a picture in a panel is as wide as the
+ * screen: without this, a swipe across it also opens it.
  */
 suspend fun PointerInputScope.detectViewerSwipe(
     onSwipeLeft: () -> Unit,
     onSwipeRight: () -> Unit,
 ) {
     val commit = SWIPE_COMMIT.toPx()
+    val slop = viewConfiguration.touchSlop
     awaitEachGesture {
         awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Final)
         var dx = 0f
@@ -45,6 +50,7 @@ suspend fun PointerInputScope.detectViewerSwipe(
             if (!change.isConsumed) {
                 dx += change.positionChange().x
                 dy += change.positionChange().y
+                if (abs(dx) > slop && abs(dx) > abs(dy) * HORIZONTAL_BIAS) change.consume()
             }
             if (!change.pressed) break
         }

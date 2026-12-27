@@ -74,8 +74,9 @@ class Nav(private val controller: NavHostController, private val catalog: Catalo
         }
     }
 
+    /** Never pops the last screen: a second tap on a button that is on its way out would. */
     fun back() {
-        if (!controller.popBackStack()) go(HomeRoute)
+        if (controller.previousBackStackEntry != null) controller.popBackStack()
     }
 
     fun boards() = go(BoardsRoute)

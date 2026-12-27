@@ -34,6 +34,9 @@ class MediaFeedState internal constructor(val pager: PagerState, private val sco
     /** The seek bar is being dragged, so the controls stay. */
     var scrubbing by mutableStateOf(false)
 
+    /** The menu hangs off a control, so it would leave with them. */
+    var menuOpen by mutableStateOf(false)
+
     /** Set for the length of a gesture that is clearly sideways, so the pager sits it out. */
     var pagerLocked by mutableStateOf(false)
 

@@ -107,7 +107,8 @@ private fun build(
             }
         }
     }
-    val marked = if (highlight.isNullOrBlank()) text else mark(text, highlight, scheme.tertiaryContainer)
+    val style = SpanStyle(color = scheme.onTertiaryContainer, background = scheme.tertiaryContainer)
+    val marked = if (highlight.isNullOrBlank()) text else mark(text, highlight, style)
     return BuiltBody(marked, taps)
 }
 
@@ -148,11 +149,11 @@ private fun styleOf(seg: PostSegment, hidden: Boolean, colors: YotsubaColors, sc
 }
 
 /** Paints every occurrence of [query], ignoring case. */
-private fun mark(source: AnnotatedString, query: String, background: Color): AnnotatedString {
+private fun mark(source: AnnotatedString, query: String, style: SpanStyle): AnnotatedString {
     val builder = AnnotatedString.Builder(source)
     var at = source.text.indexOf(query, ignoreCase = true)
     while (at >= 0) {
-        builder.addStyle(SpanStyle(background = background), at, at + query.length)
+        builder.addStyle(style, at, at + query.length)
         at = source.text.indexOf(query, at + query.length, ignoreCase = true)
     }
     return builder.toAnnotatedString()

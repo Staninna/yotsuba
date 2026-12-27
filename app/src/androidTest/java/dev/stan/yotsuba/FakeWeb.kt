@@ -23,12 +23,15 @@ class FakeWeb : Interceptor {
 
     @Volatile var offline = false
 
+    /** One address whose host is gone while the network is fine. */
+    @Volatile var unreachable: String? = null
+
     val client: OkHttpClient = OkHttpClient.Builder().addInterceptor(this).build()
 
     override fun intercept(chain: Interceptor.Chain): Response {
         val url = chain.request().url.toString()
         asked += url
-        if (offline) throw UnknownHostException("offline")
+        if (offline || url == unreachable) throw UnknownHostException("offline")
         val body = pages[url]
         return Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1)
             .code(if (body == null) 404 else 200).message("").body((body ?: ByteArray(0)).toResponseBody()).build()

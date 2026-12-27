@@ -94,6 +94,7 @@ import dev.stan.yotsuba.ui.components.openUrl
 import dev.stan.yotsuba.ui.components.rememberHaptics
 import dev.stan.yotsuba.ui.components.say
 import dev.stan.yotsuba.ui.thread.BodyTap
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -240,9 +241,10 @@ private fun Feed(state: ViewerState, model: ViewerViewModel, nameOf: (ViewerPage
 /** What happens around the pages: hiding controls, fetching ahead, the screen staying on. */
 @Composable
 private fun ViewerEffects(state: ViewerState, feed: MediaFeedState, pip: PipController, stack: ViewerStack, chrome: Boolean) {
-    // Starts over on every touch of a control and waits out a drag of the seek bar.
-    LaunchedEffect(feed.chromeVisible, feed.chromeTouches, feed.scrubbing) {
-        if (feed.chromeVisible && !feed.scrubbing) {
+    // Starts over on every touch of a control and waits out a drag of the seek bar or an open menu.
+    val held = feed.scrubbing || feed.menuOpen
+    LaunchedEffect(feed.chromeVisible, feed.chromeTouches, held) {
+        if (feed.chromeVisible && !held) {
             delay(CHROME_HIDE_DELAY_MS)
             feed.chromeVisible = false
         }
@@ -341,6 +343,9 @@ private fun BoxScope.Chrome(
     snackbar: SnackbarHostState,
 ) {
     val nav = LocalNav.current
+    // Up here, where they outlive the buttons: sharing goes on after the controls hide.
+    val scope = rememberCoroutineScope()
+    var sharing by remember { mutableStateOf(false) }
     val fade = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
     val move = MaterialTheme.motionScheme.fastSpatialSpec<IntOffset>()
     AnimatedVisibility(visible, enter = fadeIn(fade), exit = fadeOut(fade), modifier = Modifier.align(Alignment.TopCenter)) {
@@ -392,13 +397,25 @@ private fun BoxScope.Chrome(
             } else {
                 SaveButton(page.save, onSave = { actions.onSave(page) }, onRemove = { actions.onRemove(page) })
             }
-            ShareButton(page, model, snackbar)
+            val context = LocalContext.current
+            val failed = stringResource(R.string.file_not_available)
+            ShareButton(busy = sharing) {
+                scope.launch {
+                    sharing = true
+                    val intent = try {
+                        model.share(page)
+                    } finally {
+                        sharing = false
+                    }
+                    if (intent != null) context.startActivity(intent) else snackbar.say(failed)
+                }
+            }
             if (page.vaultId != null && thread.hasPosts) {
                 IconButton(onClick = { nav.thread(page.board, page.threadNo, page.postNo) }) {
                     Icon(Icons.AutoMirrored.Rounded.OpenInNew, stringResource(R.string.open_thread))
                 }
             }
-            MoreMenu(page, feed, pip, model, snackbar)
+            MoreMenu(page, feed, pip, model, snackbar, scope)
         }
     }
 }
@@ -420,41 +437,28 @@ private fun SaveButton(state: SaveState?, onSave: () -> Unit, onRemove: () -> Un
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ShareButton(page: ViewerPage, model: ViewerViewModel, snackbar: SnackbarHostState) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val failed = stringResource(R.string.file_not_available)
-    var busy by remember { mutableStateOf(false) }
-    IconButton(
-        enabled = !busy,
-        onClick = {
-            scope.launch {
-                busy = true
-                val intent = try {
-                    model.share(page)
-                } finally {
-                    busy = false
-                }
-                if (intent != null) context.startActivity(intent) else snackbar.say(failed)
-            }
-        },
-    ) {
-        if (busy) CircularWavyProgressIndicator(Modifier.size(24.dp)) else Icon(Icons.Rounded.Share, stringResource(R.string.share))
-    }
+private fun ShareButton(busy: Boolean, onClick: () -> Unit) = IconButton(onClick, enabled = !busy) {
+    if (busy) CircularWavyProgressIndicator(Modifier.size(24.dp)) else Icon(Icons.Rounded.Share, stringResource(R.string.share))
 }
 
 @Composable
-private fun MoreMenu(page: ViewerPage, feed: MediaFeedState, pip: PipController, model: ViewerViewModel, snackbar: SnackbarHostState) {
-    val scope = rememberCoroutineScope()
+private fun MoreMenu(
+    page: ViewerPage,
+    feed: MediaFeedState,
+    pip: PipController,
+    model: ViewerViewModel,
+    snackbar: SnackbarHostState,
+    scope: CoroutineScope,
+) {
     val clipboard = LocalClipboard.current
-    var open by remember { mutableStateOf(false) }
     val copied = stringResource(R.string.copied)
     val inGallery = stringResource(R.string.saved_to_gallery)
     val failed = stringResource(R.string.file_not_available)
-    fun pick(action: () -> Unit) = { open = false; action() }
+    fun pick(action: () -> Unit) = { feed.menuOpen = false; action() }
+    DisposableEffect(feed) { onDispose { feed.menuOpen = false } }
     Box {
-        IconButton(onClick = { open = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.more)) }
-        DropdownMenu(open, onDismissRequest = { open = false }) {
+        IconButton(onClick = { feed.menuOpen = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.more)) }
+        DropdownMenu(feed.menuOpen, onDismissRequest = { feed.menuOpen = false }) {
             val advance = ViewerChoices.autoAdvance
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.auto_advance)) },

@@ -60,15 +60,18 @@ class MediaExport(private val context: Context) {
         }
         val folder = if (video) Environment.DIRECTORY_MOVIES else Environment.DIRECTORY_PICTURES
         val resolver = context.contentResolver
-        val uri = resolver.insert(
-            collection,
-            ContentValues().apply {
-                put(MediaStore.MediaColumns.DISPLAY_NAME, safeName(out.name + out.ext))
-                put(MediaStore.MediaColumns.MIME_TYPE, mimeOf(out.ext))
-                put(MediaStore.MediaColumns.RELATIVE_PATH, "$folder/Yotsuba")
-                put(MediaStore.MediaColumns.IS_PENDING, 1)
-            },
-        ) ?: throw IOException("the gallery refused the file")
+        val row = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, safeName(out.name + out.ext))
+            put(MediaStore.MediaColumns.MIME_TYPE, mimeOf(out.ext))
+            put(MediaStore.MediaColumns.RELATIVE_PATH, "$folder/Yotsuba")
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }
+        val uri = try {
+            resolver.insert(collection, row)
+        } catch (e: IllegalArgumentException) {
+            // Neither a picture nor a video, by its extension.
+            throw IOException("the gallery does not take ${out.ext}", e)
+        } ?: throw IOException("the gallery refused the file")
         try {
             resolver.openOutputStream(uri)?.use { sink -> out.file.inputStream().use { it.copyTo(sink) } }
                 ?: throw IOException("cannot write $uri")

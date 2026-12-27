@@ -5,6 +5,7 @@ import dev.stan.yotsuba.FakeWeb.Companion.post
 import dev.stan.yotsuba.MemoryServer
 import dev.stan.yotsuba.Phone
 import dev.stan.yotsuba.data.cloud.CloudSync.Outcome
+import dev.stan.yotsuba.data.db.RemoteDeleteEntity
 import dev.stan.yotsuba.data.net.HttpException
 import dev.stan.yotsuba.domain.model.SavedMedia
 import dev.stan.yotsuba.domain.model.ThemeMode
@@ -204,19 +205,77 @@ class CloudSyncTest {
         assertEquals(before, names("m"))
     }
 
-    @Test fun anEmptyServerStartsANewVault() = runBlocking {
+    @Test fun anEmptyServerFillsUpAgainAndTheKeyStays() = runBlocking {
+        synced()
+        phone.sync.codeSaved()
+        val code = code()
+        server.objects.clear()
+        phone.sync.connect(Phone.ACCOUNT)
+        assertEquals("the old files may be behind another login", code, code())
+        assertTrue(phone.cloud.now().codeSaved)
+        assertEquals(Outcome.DONE, phone.sync.run())
+        assertEquals(listOf(2, 1, 1), listOf("m", "t", "s").map { names(it).size })
+    }
+
+    @Test fun afterLoggingOutAnEmptyServerStartsANewVault() = runBlocking {
         synced()
         val code = code()
+        phone.sync.disconnect()
         server.objects.clear()
         phone.sync.connect(Phone.ACCOUNT)
         assertNotEquals(code, code())
         assertFalse(phone.cloud.now().codeSaved)
         assertEquals(Outcome.DONE, phone.sync.run())
         assertEquals(2, names("m").size)
-        assertEquals(1, names("t").size)
+    }
+
+    @Test fun loggingOutAndInBringsNothingOldBack() = runBlocking {
+        phone.library.hide("n", 5)
+        synced()
+        val code = code()
+        // All of this happens after the last upload of the library.
+        phone.settings.update { it.copy(themeMode = ThemeMode.DARK, appLock = true) }
+        phone.library.unhide("n", 5)
+        phone.sync.disconnect()
+        phone.sync.connect(Phone.ACCOUNT)
+        assertTrue(phone.sync.enterCode(code))
+        assertEquals(Outcome.DONE, phone.sync.run())
+        assertEquals(ThemeMode.DARK, phone.settings.settings.first().themeMode)
+        assertTrue(phone.settings.settings.first().appLock)
+        assertEquals(0, phone.library.hidden.first().size)
+    }
+
+    @Test fun aBackupOlderThanTheLastSyncTakesOverWhatCameAfterIt() = runBlocking {
+        synced()
+        val backup = phone.cloud.now()
+        // The old phone went on for a while: a board to the favourites, and a sync.
+        phone.now += 2 * HOUR
+        phone.settings.update { it.copy(favouriteBoards = linkedSetOf("n")) }
+        assertEquals(Outcome.DONE, phone.sync.run())
+        // The restored one knows nothing of that, and has something new to upload itself.
+        phone.settings.update { it.copy(favouriteBoards = linkedSetOf()) }
+        phone.library.hide("n", 5)
+        phone.cloud.update { backup }
+        phone.now += 2 * HOUR
+        assertEquals(Outcome.DONE, phone.sync.run())
+        assertEquals(setOf("n"), phone.settings.settings.first().favouriteBoards.toSet())
+        assertEquals(1, phone.library.hidden.first().size)
+        assertEquals(1, names("s").size)
+    }
+
+    @Test fun aRefusedDeleteDoesNotHoldUpTheRest() = runBlocking {
+        phone.save()
+        phone.sync.connect(Phone.ACCOUNT)
+        phone.db.cloud().queueDelete(RemoteDeleteEntity("m/locked"))
+        server.refuse = { path -> HttpException(423).takeIf { path == "m/locked" } }
+        assertEquals(Outcome.DONE, phone.sync.run())
+        assertEquals(CloudError.REFUSED, phone.cloud.now().error)
+        assertEquals(2, names("m").size)
+        assertEquals("and it is tried again", listOf("m/locked"), phone.db.cloud().pendingDeletes())
     }
 
     private companion object {
-        const val DAY = 86_400_000L
+        const val HOUR = 3_600_000L
+        const val DAY = 24 * HOUR
     }
 }

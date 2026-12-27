@@ -62,6 +62,17 @@ class VaultTest {
         assertTrue(phone.media().all { it.onPhone })
     }
 
+    @Test fun aHostThatCannotBeReachedDoesNotHoldUpTheRest() = runBlocking {
+        phone.web.unreachable = FakeWeb.fileUrl("n", opening)
+        save()
+        assertTrue(vault.fetchPending())
+        assertEquals(SaveError.FAILED.name, row(100).error)
+        assertTrue(row(101).onPhone)
+        phone.web.unreachable = null
+        vault.retryFailed()
+        assertTrue(row(100).onPhone)
+    }
+
     @Test fun aFile4chanDroppedDoesNotHoldUpTheRest() = runBlocking {
         phone.web.gone(FakeWeb.fileUrl("n", opening))
         save()
@@ -97,6 +108,18 @@ class VaultTest {
         assertFalse(phone.has(row))
         assertNull(phone.db.media().byId(row.id))
         assertEquals(listOf("m/${row.id}"), phone.db.cloud().pendingDeletes())
+    }
+
+    @Test fun aHalfWrittenFileIsGoneAfterADay() = runBlocking {
+        val half = phone.files.media("half", ".part")
+        half.parentFile!!.mkdirs()
+        half.writeText("half")
+        half.setLastModified(phone.now)
+        vault.purgeExpired()
+        assertTrue("it may still be being written", half.exists())
+        phone.now += 86_400_001
+        vault.purgeExpired()
+        assertFalse(half.exists())
     }
 
     @Test fun savingBringsAFileBackFromTheTrashUnlessItHappensByItself() = runBlocking {

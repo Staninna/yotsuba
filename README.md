@@ -52,7 +52,8 @@ password. After that Yotsuba uploads over Wi-Fi by itself:
   `yotsuba-vault` and can't tell what they are.
 - It never changes a file it has uploaded, so there is nothing to conflict. Leave that folder alone,
   and keep other sync tools away from it.
-- What you delete goes to the trash for a week and is then deleted on both sides.
+- What you delete goes to the trash for a week and is then deleted. The copy on Nextcloud goes to
+  Nextcloud's own trash at that moment.
 
 You get a recovery code once. Put it in your password manager. On a new phone, log in, type the code,
 and everything comes back: files, saved threads, watched threads, history and settings. Without the

@@ -21,6 +21,8 @@ data class FoolFuukaThreadDto(
 @Serializable
 data class FoolFuukaPostDto(
     val num: Long,
+    /** Above 0 for a post written on the archive itself, which borrows the [num] of a real one. */
+    val subnum: Int = 0,
     val timestamp: Long = 0,
     val op: Int = 0,
     val name: String? = null,
@@ -67,6 +69,7 @@ fun parseFoolFuukaThread(reply: JsonObject): FoolFuukaThreadDto? {
     val op = lenientJson.decodeFromJsonElement(FoolFuukaPostDto.serializer(), thread.getValue("op"))
     val replies = (thread["posts"] as? JsonObject)?.values.orEmpty()
         .map { lenientJson.decodeFromJsonElement(FoolFuukaPostDto.serializer(), it) }
+        .filter { it.subnum == 0 }
         .sortedBy { it.num }
     return FoolFuukaThreadDto(op, replies)
 }

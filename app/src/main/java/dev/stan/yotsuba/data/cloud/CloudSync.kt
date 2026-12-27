@@ -103,9 +103,9 @@ class CloudSync(
     val progress: StateFlow<SyncProgress?> = _progress.asStateFlow()
 
     /**
-     * Takes a fresh login into use. An empty server gets a new key, whose code the user must
-     * then write down. A vault that is already there needs its own code, unless this phone
-     * still has it.
+     * Takes a fresh login into use. An empty server gets this phone's key, or a new one whose
+     * code the user must then write down. A vault that is already there needs its own code,
+     * unless this phone still has it.
      */
     suspend fun connect(account: NextcloudAccount) = running.withLock {
         val folder = folderFor(account)
@@ -117,11 +117,14 @@ class CloudSync(
                 cloud.forgetUploads()
                 cloud.forgetThreadUploads()
                 cloud.forgetDeletes()
-                store.update { CloudRecord(account, code = RecoveryCode.format(RecoveryCode.newSecret())) }
+                // A key this phone has is never thrown away: the server can look empty because the
+                // wrong user logged in, and the vault behind the right one still needs it.
+                val code = old.code ?: RecoveryCode.format(RecoveryCode.newSecret())
+                store.update { CloudRecord(account, code, codeSaved = old.code != null && it.codeSaved) }
             }
             old.code != null && opens(folder, sample, old.code) ->
                 store.update { it.copy(account = account, error = null, auditedAt = 0) }
-            else -> store.update { CloudRecord(account, code = null) }
+            else -> store.update { it.withoutAccount().copy(account = account) }
         }
     }
 
@@ -140,7 +143,10 @@ class CloudSync(
     suspend fun codeSaved() = store.update { it.copy(codeSaved = true) }
 
     /** Lets go of the server; its copy stays, and so does everything on the phone. */
-    suspend fun disconnect() = store.update { CloudRecord() }
+    suspend fun disconnect() = store.update { it.withoutAccount() }
+
+    /** Which library the server has from this phone stays known, or the next login would take it for news. */
+    private fun CloudRecord.withoutAccount() = CloudRecord(stateId = stateId, stateHash = stateHash, stateAt = stateAt)
 
     /** Any object will do to test a code; a small one tests it quickest. */
     private suspend fun smallest(folder: RemoteFolder): String? =
@@ -203,7 +209,7 @@ class CloudSync(
             val restoring = record.auditedAt == 0L
             if (clock() - record.auditedAt > DAY) {
                 _progress.value = SyncProgress(SyncProgress.Phase.COMPARING)
-                if (record.stateId == null) adoptState()
+                adoptState()
                 compare()
                 store.update { it.copy(auditedAt = clock()) }
             }
@@ -216,8 +222,10 @@ class CloudSync(
         }
 
         private suspend fun deletePending() = cloud.pendingDeletes().forEach { path ->
-            folder.delete(path)
-            cloud.deleteDone(path)
+            oneOf(path) {
+                folder.delete(path)
+                cloud.deleteDone(path)
+            }
         }
 
         private suspend fun compare() {
@@ -285,17 +293,23 @@ class CloudSync(
         private suspend fun uploadThreads() {
             cloud.threadsToUpload(before = clock() - DAY).forEach { ref ->
                 val row = db.threads().get(ref.board, ref.threadNo) ?: return@forEach
-                val id = VaultFiles.newId()
-                write("${RemoteFolder.THREADS}/$id", row.posts.size.toLong()) { it.write(row.posts) }
-                cloud.markThreadUploaded(row.board, row.threadNo, id, row.takenAt, clock())
-                row.remoteId?.let { cloud.queueDelete(RemoteDeleteEntity("${RemoteFolder.THREADS}/$it")) }
+                val path = "${RemoteFolder.THREADS}/${VaultFiles.newId()}"
+                oneOf(path) {
+                    write(path, row.posts.size.toLong()) { it.write(row.posts) }
+                    val kept = cloud.markThreadUploaded(row.board, row.threadNo, path.substringAfter('/'), row.takenAt, clock())
+                    // Deleted here while it went up: then it has no business there either.
+                    if (kept == 0) cloud.queueDelete(RemoteDeleteEntity(path))
+                    row.remoteId?.let { cloud.queueDelete(RemoteDeleteEntity("${RemoteFolder.THREADS}/$it")) }
+                }
             }
         }
 
         /** Bookmarks, history and settings change with every thread read, so at most once an hour. */
         private suspend fun uploadState() {
+            if (clock() - store.now().stateAt < HOUR) return
+            // What the server has may be newer than this phone's, and is about to be replaced.
+            adoptState()
             val record = store.now()
-            if (clock() - record.stateAt < HOUR) return
             val library = db.library()
             val state = LibraryState(
                 savedAt = 0,
@@ -315,9 +329,14 @@ class CloudSync(
             folder.list(RemoteFolder.STATE).keys.filter { it != id }.forEach { folder.delete("${RemoteFolder.STATE}/$it") }
         }
 
-        /** A phone without a library of its own takes the newest one the server has. */
+        /**
+         * Takes over the newest library on the server, unless this phone is where it came from.
+         * It comes from elsewhere on a new phone, and after a backup older than the last sync.
+         */
         private suspend fun adoptState() {
-            val newest = folder.list(RemoteFolder.STATE).keys.map { id ->
+            val there = folder.list(RemoteFolder.STATE).keys
+            if (store.now().stateId in there) return
+            val newest = there.map { id ->
                 id to json.decodeFromString<LibraryState>(open("${RemoteFolder.STATE}/$id") { it.readBytes().decodeToString() })
             }.maxByOrNull { it.second.savedAt } ?: return
             val (id, state) = newest
@@ -326,8 +345,9 @@ class CloudSync(
             library.addMissingHistory(state.history)
             library.hide(state.hidden)
             library.claim(state.claimed)
-            settings.update { state.settings }
-            store.update { it.copy(stateId = id) }
+            // A lock that is on stays on, whatever the older settings say.
+            settings.update { state.settings.copy(appLock = it.appLock || state.settings.appLock) }
+            store.update { it.copy(stateId = id, stateHash = null) }
         }
 
         /** A few at a time: most of an upload's time is waiting for the server. */

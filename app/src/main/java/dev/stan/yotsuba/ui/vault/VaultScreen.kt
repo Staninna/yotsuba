@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -98,6 +99,7 @@ import dev.stan.yotsuba.ui.components.offerUndo
 import dev.stan.yotsuba.ui.components.rememberHaptics
 import dev.stan.yotsuba.ui.components.say
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.launch
 
@@ -136,6 +138,7 @@ fun VaultScreen(padding: PaddingValues, reselected: SharedFlow<Unit>, lastViewed
                 } else {
                     TopAppBar(
                         scrollBehavior = scroll,
+                        colors = TopAppBarDefaults.topAppBarColors(scrolledContainerColor = MaterialTheme.colorScheme.surface),
                         title = {
                             SearchField(
                                 content?.query.orEmpty(), model::search, stringResource(R.string.search_vault),
@@ -164,13 +167,15 @@ fun VaultScreen(padding: PaddingValues, reselected: SharedFlow<Unit>, lastViewed
 
 @Composable
 private fun VaultMenu(content: VaultContent?, model: VaultViewModel, snackbar: SnackbarHostState) = Box {
+    val app = LocalApp.current
     val nav = LocalNav.current
     val scope = rememberCoroutineScope()
     val resources = LocalResources.current
     var open by remember { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(PickMultipleVisualMedia()) { uris ->
         if (uris.isNotEmpty()) scope.launch {
-            val added = model.add(uris)
+            // On the app's scope: leaving this screen must not stop it halfway.
+            val added = app.scope.async { model.add(uris) }.await()
             snackbar.say(resources.getQuantityString(R.plurals.added_files, added, added))
         }
     }
@@ -240,7 +245,9 @@ private fun SelectionBar(
 @Composable
 private fun FilterChips(content: VaultContent, model: VaultViewModel) = Row(
     horizontalArrangement = Arrangement.spacedBy(8.dp),
-    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+    // Its own ground: the pictures scroll by underneath.
+    modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)
+        .horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
 ) {
     val filter = content.filter
     val threadsOpen = content.threads != null
@@ -335,6 +342,11 @@ private fun VaultGrid(
         onLastViewedUsed()
     }
 
+    // The grid holds on to its first item, so a card that appears above it would stay out of sight.
+    LaunchedEffect(status != null, old != null) {
+        if (grid.firstVisibleItemIndex <= 2 && grid.firstVisibleItemScrollOffset == 0) grid.scrollToItem(0)
+    }
+
     fun toggle(id: String) {
         haptics.tick()
         onSelect(if (id in selected) selected - id else selected + id)
@@ -354,7 +366,7 @@ private fun VaultGrid(
         if (old != null) wide("import") { ImportCard(old) }
         if (hits.isNotEmpty()) {
             wide("posts") { Heading(stringResource(R.string.found_posts)) }
-            items(hits, key = { "post/${it.board}/${it.postNo}" }, span = { GridItemSpan(maxLineSpan) }, contentType = { "hit" }) { hit ->
+            items(hits, key = { "post/${it.board}/${it.threadNo}/${it.postNo}" }, span = { GridItemSpan(maxLineSpan) }, contentType = { "hit" }) { hit ->
                 HitRow(hit) { nav.thread(hit.board, hit.threadNo, hit.postNo) }
             }
             if (!allHits && content.hits.size > FEW_HITS) wide("more") {
@@ -387,12 +399,13 @@ private fun VaultGrid(
                 )
             }
         }
-        if (content.shown.isEmpty() && hits.isEmpty()) wide("nothing") {
+        // The import card above already says where the files are.
+        if (content.shown.isEmpty() && hits.isEmpty() && (old == null || !content.filter.isEmpty)) wide("nothing") {
             val room = Modifier.height(360.dp)
-            if (content.isEmpty) {
-                Message(Icons.Rounded.PhotoLibrary, stringResource(R.string.vault_empty), room, stringResource(R.string.vault_empty_hint))
-            } else if (content.query.isNotBlank()) {
+            if (content.query.isNotBlank()) {
                 NoMatches(content.query, room)
+            } else if (content.filter.isEmpty) {
+                Message(Icons.Rounded.PhotoLibrary, stringResource(R.string.vault_empty), room, stringResource(R.string.vault_empty_hint))
             } else {
                 Message(Icons.Rounded.PhotoLibrary, stringResource(R.string.no_files), room)
             }

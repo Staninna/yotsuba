@@ -12,6 +12,8 @@ Open work first; everything finished lives under `# Done` at the bottom.
   let go of the local copy, and streaming from the server
 - [ ] Playback speed and frame stepping for video
 - [ ] A sound post's audio does not go through `VideoCache`, so it is fetched again on every open
+- [ ] A restore with only the recovery code brings back files that were still in the trash. The server
+  does not know they were deleted
 
 ## Testing
 

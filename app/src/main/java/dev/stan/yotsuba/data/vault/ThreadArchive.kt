@@ -39,10 +39,13 @@ class ThreadArchive(
     suspend fun keep(incoming: StoredThread, remoteId: String? = null) = lock.withLock {
         if (incoming.posts.isEmpty()) return@withLock
         val row = dao.get(incoming.board, incoming.threadNo)
-        if (row != null && remoteId != null) cloud.queueDelete(RemoteDeleteEntity("t/$remoteId"))
         val old = row?.let { withContext(work) { StoredThread.decode(it.posts) } }
         val merged = old?.mergedWith(incoming) ?: incoming
-        if (old != null && merged.copy(takenAt = old.takenAt) == old) return@withLock
+        // The object goes only once what it adds is written down here.
+        suspend fun replaceObject() {
+            if (row != null && remoteId != null) cloud.queueDelete(RemoteDeleteEntity("t/$remoteId"))
+        }
+        if (old != null && merged.copy(takenAt = old.takenAt) == old) return@withLock replaceObject()
         val known = old?.posts?.mapTo(HashSet()) { it.no }.orEmpty()
         dao.put(
             ThreadEntity(
@@ -58,6 +61,7 @@ class ThreadArchive(
                 dirty = row != null || remoteId == null,
             ),
         )
+        replaceObject()
         dao.index(merged.posts.filter { it.no !in known }.map { it.toSearchRow(merged) })
     }
 

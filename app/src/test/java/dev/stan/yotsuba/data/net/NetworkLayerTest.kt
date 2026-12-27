@@ -119,8 +119,7 @@ class NetworkLayerTest {
 
     @Test fun `the API gets the app's user agent, other hosts keep OkHttp's`() {
         repeat(2) { answer("{}") }
-        val agent = UserAgentInterceptor.forApp("1.2.3", "Staninna/yotsuba")
-        assertEquals("Yotsuba/1.2.3 (+https://github.com/Staninna/yotsuba)", agent)
+        val agent = "Yotsuba/1.2.3"
         for (host in listOf(server.url("/").host, "a.4cdn.org")) {
             OkHttpClient.Builder().addInterceptor(UserAgentInterceptor(agent, setOf(host))).build().get("/") { }
         }
