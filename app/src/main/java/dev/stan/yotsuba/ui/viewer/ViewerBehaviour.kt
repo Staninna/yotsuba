@@ -12,6 +12,8 @@ data class ViewerBehaviour(
     val seekStepSeconds: Int = 10,
     /** Long-pressing an open image or video saves it to the vault. */
     val holdToSave: Boolean = false,
+    /** A swipe to the left goes back, as one to the right does, instead of opening the replies. */
+    val swipeLeftIsBack: Boolean = false,
 ) {
     /**
      * How far one double-tap actually jumps in a video of [durationMs].

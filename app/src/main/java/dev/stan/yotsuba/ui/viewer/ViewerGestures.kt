@@ -2,16 +2,22 @@ package dev.stan.yotsuba.ui.viewer
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 
 /** Swipe distance that commits a horizontal navigation, in either viewer. */
 private val SWIPE_COMMIT = 56.dp
+
+/** By how much a thumb that wants Android's back gesture may miss the strip it starts in. */
+private val EDGE_MISS = 24.dp
 
 /** How much more sideways than vertical a drag must be before it counts as a swipe. */
 private const val HORIZONTAL_BIAS = 1.5f
@@ -31,15 +37,22 @@ private const val HORIZONTAL_BIAS = 1.5f
  * Once a drag is clearly sideways it is claimed. A click only gives up when somebody claims
  * the movement or the finger leaves its bounds, and a picture in a panel is as wide as the
  * screen: without this, a swipe across it also opens it.
+ *
+ * A swipe that starts beside the strip [gestures] reserves for Android's back gesture was
+ * meant for that strip. It goes [onBack], whichever way it points.
  */
 suspend fun PointerInputScope.detectViewerSwipe(
+    gestures: WindowInsets,
+    onBack: () -> Unit,
     onSwipeLeft: () -> Unit,
     onSwipeRight: () -> Unit,
 ) {
     val commit = SWIPE_COMMIT.toPx()
     val slop = viewConfiguration.touchSlop
     awaitEachGesture {
-        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Final)
+        val start = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Final).position.x
+        val fromEdge = start < reach(gestures.getLeft(this, LayoutDirection.Ltr)) ||
+            start > size.width - reach(gestures.getRight(this, LayoutDirection.Ltr))
         var dx = 0f
         var dy = 0f
         while (true) {
@@ -56,9 +69,16 @@ suspend fun PointerInputScope.detectViewerSwipe(
         }
         // Diagonal drags belong to the vertical pager; only a decisive sideways one counts.
         if (abs(dx) < commit || abs(dx) < abs(dy) * HORIZONTAL_BIAS) return@awaitEachGesture
-        if (dx < 0) onSwipeLeft() else onSwipeRight()
+        when {
+            fromEdge -> onBack()
+            dx < 0 -> onSwipeLeft()
+            else -> onSwipeRight()
+        }
     }
 }
+
+/** How far from the side a swipe still counts as aimed at a back strip of [inset] pixels; 0 when there is none. */
+private fun Density.reach(inset: Int): Float = if (inset > 0) inset + EDGE_MISS.toPx() else 0f
 
 /**
  * Direction lock for the vertical pager, decided on the [PointerEventPass.Initial] pass,

@@ -18,10 +18,7 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.FilterAlt
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -57,15 +54,17 @@ import dev.stan.yotsuba.domain.model.MediaAutoplay
 import dev.stan.yotsuba.domain.model.QuoteTapAction
 import dev.stan.yotsuba.domain.model.SeekStep
 import dev.stan.yotsuba.domain.model.Settings
+import dev.stan.yotsuba.domain.model.SwipeLeft
 import dev.stan.yotsuba.domain.model.ThemeMode
 import dev.stan.yotsuba.domain.model.TimestampMode
 import dev.stan.yotsuba.domain.model.TimestampZone
 import dev.stan.yotsuba.domain.text.FileSize
 import dev.stan.yotsuba.ui.LocalNav
-import dev.stan.yotsuba.ui.components.BackButton
 import dev.stan.yotsuba.ui.components.ChoiceRow
 import dev.stan.yotsuba.ui.components.Group
 import dev.stan.yotsuba.ui.components.GroupRow
+import dev.stan.yotsuba.ui.components.IconButton
+import dev.stan.yotsuba.ui.components.LargeBar
 import dev.stan.yotsuba.ui.components.LocalApp
 import dev.stan.yotsuba.ui.components.Sheet
 import dev.stan.yotsuba.ui.components.SheetTitle
@@ -78,7 +77,7 @@ import dev.stan.yotsuba.ui.theme.postTypography
 import kotlinx.coroutines.launch
 
 /** Every setting on one page, in groups. */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen() {
     val app = LocalApp.current
@@ -89,13 +88,7 @@ fun SettingsScreen() {
     Scaffold(
         modifier = Modifier.nestedScroll(bar.nestedScrollConnection),
         snackbarHost = { SnackbarHost(snackbar) },
-        topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text(stringResource(R.string.settings)) },
-                navigationIcon = { BackButton(nav::back) },
-                scrollBehavior = bar,
-            )
-        },
+        topBar = { LargeBar(stringResource(R.string.settings), bar, nav::back) },
     ) { padding ->
         val settings = stored ?: return@Scaffold
         val change = remember(app) { { transform: (Settings) -> Settings -> app.change(transform) } }
@@ -330,6 +323,18 @@ private fun Media(s: Settings, change: Change) = Group(stringResource(R.string.s
     SwitchRow(
         stringResource(R.string.hold_to_save), s.holdToSave, { on -> change { it.copy(holdToSave = on) } },
         stringResource(R.string.hold_to_save_summary),
+    )
+    ChoiceRow(
+        stringResource(R.string.swipe_left), SwipeLeft.entries, s.swipeLeft,
+        label = {
+            stringResource(
+                when (it) {
+                    SwipeLeft.REPLIES -> R.string.swipe_left_replies
+                    SwipeLeft.BACK -> R.string.swipe_left_back
+                },
+            )
+        },
+        onSelect = { swipe -> change { it.copy(swipeLeft = swipe) } },
     )
     SwitchRow(stringResource(R.string.keep_screen_on), s.keepScreenOnWhileWatching, { on -> change { it.copy(keepScreenOnWhileWatching = on) } })
     SwitchRow(

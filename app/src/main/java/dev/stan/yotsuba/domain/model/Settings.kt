@@ -18,6 +18,12 @@ enum class SeekStep(val seconds: Int) {
     THIRTY(30),
 }
 
+/** What a swipe to the left does in the viewer. To the right is always one step back. */
+enum class SwipeLeft { REPLIES, BACK }
+
+/** Which files of the vault stay on the phone once Nextcloud has them. */
+enum class KeepOnPhone { EVERYTHING, RECENT, UP_TO_SIZE, AS_LITTLE }
+
 /** Post text size, as a multiplier on the theme's base sizes. */
 enum class FontSize(val scale: Float) {
     SMALL(0.875f),
@@ -92,6 +98,7 @@ data class Settings(
     val keepScreenOnWhileWatching: Boolean = true,
     val doubleTapSeekEnabled: Boolean = true,
     val seekStep: SeekStep = SeekStep.TEN,
+    val swipeLeft: SwipeLeft = SwipeLeft.REPLIES,
     /** Long-press a thumbnail or an open image to send it to the vault. */
     val holdToSave: Boolean = true,
     /** Prefer thumbnails and skip prefetching full media until it is opened. */
@@ -122,4 +129,11 @@ data class Settings(
 
     /** Let the Nextcloud sync use a metered connection too. */
     val syncOnMobileData: Boolean = false,
+    val keepOnPhone: KeepOnPhone = KeepOnPhone.EVERYTHING,
+    /** For [KeepOnPhone.RECENT]: how long after it was saved or last opened a file stays. */
+    val keepDays: Int = 30,
+    /** For [KeepOnPhone.UP_TO_SIZE]: how much room the vault's files may take together. */
+    val keepMegabytes: Int = 5 * 1024,
+    /** Whatever [keepOnPhone] says, only videos leave. */
+    val keepPictures: Boolean = false,
 )

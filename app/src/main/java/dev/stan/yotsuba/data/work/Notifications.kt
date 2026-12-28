@@ -61,6 +61,7 @@ class Notifications(private val context: Context) {
             SyncProgress.Phase.COMPARING -> R.string.sync_comparing
             SyncProgress.Phase.UPLOADING -> R.string.sync_uploading
             SyncProgress.Phase.DOWNLOADING -> R.string.sync_downloading
+            SyncProgress.Phase.MAKING_ROOM -> R.string.sync_making_room
         },
     )
 

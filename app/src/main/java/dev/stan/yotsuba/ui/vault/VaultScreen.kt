@@ -8,6 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -26,26 +28,28 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.PhonelinkErase
 import androidx.compose.material.icons.rounded.PhotoLibrary
+import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FabPosition
+import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -64,6 +68,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -88,15 +93,23 @@ import dev.stan.yotsuba.domain.model.VaultFilter
 import dev.stan.yotsuba.domain.model.threadKey
 import dev.stan.yotsuba.domain.text.TimeFormat
 import dev.stan.yotsuba.ui.LocalNav
+import dev.stan.yotsuba.ui.components.IconButton
 import dev.stan.yotsuba.ui.components.LoadingScreen
 import dev.stan.yotsuba.ui.components.LocalApp
+import dev.stan.yotsuba.ui.components.Menu
+import dev.stan.yotsuba.ui.components.MenuLine
 import dev.stan.yotsuba.ui.components.Message
 import dev.stan.yotsuba.ui.components.NoMatches
+import dev.stan.yotsuba.ui.components.RowGap
 import dev.stan.yotsuba.ui.components.SearchField
 import dev.stan.yotsuba.ui.components.SwipeToDelete
+import dev.stan.yotsuba.ui.components.Toggle
 import dev.stan.yotsuba.ui.components.cloudStatus
+import dev.stan.yotsuba.ui.components.connectedShapes
 import dev.stan.yotsuba.ui.components.offerUndo
+import dev.stan.yotsuba.ui.components.plus
 import dev.stan.yotsuba.ui.components.rememberHaptics
+import dev.stan.yotsuba.ui.components.rowShape
 import dev.stan.yotsuba.ui.components.say
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -122,19 +135,25 @@ fun VaultScreen(padding: PaddingValues, reselected: SharedFlow<Unit>, lastViewed
     val scope = rememberCoroutineScope()
     var selected by remember { mutableStateOf(emptySet<String>()) }
     LaunchedEffect(reselected) { reselected.collect { grid.animateScrollToItem(0) } }
+    // The buttons for the selected files would stay over the list of threads.
+    LaunchedEffect(content?.threads == null) { selected = emptySet() }
     // The last one that is on goes first: the selection, then the search, then the filters.
     BackHandler(enabled = content?.run { !filter.isEmpty || threads != null } == true) { model.setFilter(VaultFilter()) }
     BackHandler(enabled = selected.isNotEmpty()) { selected = emptySet() }
+    val picked = content?.shown.orEmpty().filter { it.id in selected }
 
     Scaffold(
         modifier = Modifier.padding(bottom = padding.calculateBottomPadding()).nestedScroll(scroll.nestedScrollConnection),
         contentWindowInsets = TopAppBarDefaults.windowInsets,
         snackbarHost = { SnackbarHost(snackbar) },
+        floatingActionButtonPosition = FabPosition.Center,
+        floatingActionButton = {
+            if (picked.isNotEmpty()) SelectionActions(picked, model, snackbar, scope) { selected = emptySet() }
+        },
         topBar = {
             Column {
-                val picked = content?.shown.orEmpty().filter { it.id in selected }
                 if (picked.isNotEmpty()) {
-                    SelectionBar(picked, content?.shown.orEmpty(), model, snackbar, scope) { selected = it }
+                    SelectionBar(picked.size, content?.shown.orEmpty()) { selected = it }
                 } else {
                     TopAppBar(
                         scrollBehavior = scroll,
@@ -152,7 +171,7 @@ fun VaultScreen(padding: PaddingValues, reselected: SharedFlow<Unit>, lastViewed
                         },
                     )
                 }
-                content?.takeIf { !it.isEmpty }?.let { FilterChips(it, model) }
+                content?.takeIf { !it.isEmpty }?.let { Filters(it, model) }
             }
         },
     ) { inner ->
@@ -180,71 +199,100 @@ private fun VaultMenu(content: VaultContent?, model: VaultViewModel, snackbar: S
         }
     }
     IconButton(onClick = { open = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.more)) }
-    DropdownMenu(open, onDismissRequest = { open = false }) {
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.shuffle)) },
-            enabled = content?.shown?.isNotEmpty() == true,
-            onClick = { open = false; content?.let { nav.shuffle(it.filter, it.query) } },
-        )
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.add_files)) },
-            onClick = { open = false; picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageAndVideo)) },
-        )
-        DropdownMenuItem(text = { Text(stringResource(R.string.trash)) }, onClick = { open = false; nav.trash() })
-    }
+    Menu(
+        open, onDismiss = { open = false },
+        listOf(
+            MenuLine.Act(stringResource(R.string.shuffle), content?.shown?.isNotEmpty() == true) { content?.let { nav.shuffle(it.filter, it.query) } },
+            MenuLine.Act(stringResource(R.string.add_files)) { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageAndVideo)) },
+        ),
+        listOf(MenuLine.Act(stringResource(R.string.trash), onClick = nav::trash)),
+    )
 }
 
 /** Takes the search bar's place while files are selected. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SelectionBar(
+private fun SelectionBar(picked: Int, all: List<SavedMedia>, onSelect: (Set<String>) -> Unit) = TopAppBar(
+    navigationIcon = { IconButton(onClick = { onSelect(emptySet()) }) { Icon(Icons.Rounded.Close, stringResource(R.string.close)) } },
+    title = { Text(pluralStringResource(R.plurals.selected, picked, picked)) },
+    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+    actions = {
+        IconButton(onClick = { onSelect(all.mapTo(HashSet()) { it.id }) }) { Icon(Icons.Rounded.SelectAll, stringResource(R.string.select_all)) }
+    },
+)
+
+/** What can be done with the selected files, floating within reach of a thumb. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun SelectionActions(
     picked: List<SavedMedia>,
-    all: List<SavedMedia>,
     model: VaultViewModel,
     snackbar: SnackbarHostState,
-    /** The screen's own: this bar is gone the moment the selection is. */
+    /** The screen's own: these buttons are gone the moment the selection is. */
     scope: CoroutineScope,
-    onSelect: (Set<String>) -> Unit,
+    onDone: () -> Unit,
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val haptics = rememberHaptics()
+    val cloud by model.cloud.collectAsStateWithLifecycle()
     val undo = stringResource(R.string.undo)
     val inGallery = stringResource(R.string.saved_to_gallery)
     val failed = stringResource(R.string.file_not_available)
-    TopAppBar(
-        navigationIcon = { IconButton(onClick = { onSelect(emptySet()) }) { Icon(Icons.Rounded.Close, stringResource(R.string.close)) } },
-        title = { Text(pluralStringResource(R.plurals.selected, picked.size, picked.size)) },
-        colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-        actions = {
-            IconButton(onClick = { onSelect(all.mapTo(HashSet()) { it.id }) }) { Icon(Icons.Rounded.SelectAll, stringResource(R.string.select_all)) }
+    // Files that are only on Nextcloud come down first, which can take a while.
+    var busy by remember { mutableStateOf(false) }
+    fun work(block: suspend () -> Unit) {
+        scope.launch {
+            busy = true
+            try {
+                block()
+            } finally {
+                busy = false
+            }
+        }
+    }
+    /** Does something to the files, ends the selection and offers the way back. */
+    fun finish(message: Int, action: () -> Unit, undone: () -> Unit) {
+        haptics.confirm()
+        action()
+        onDone()
+        val text = resources.getQuantityString(message, picked.size, picked.size)
+        scope.launch { snackbar.offerUndo(text, undo, undone) }
+    }
+    HorizontalFloatingToolbar(expanded = true) {
+        if (busy) {
+            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { CircularWavyProgressIndicator(Modifier.size(24.dp)) }
+        } else {
             IconButton(onClick = {
-                scope.launch {
+                work {
                     val intent = model.share(picked)
                     if (intent != null) context.startActivity(intent) else snackbar.say(failed)
                 }
             }) { Icon(Icons.Rounded.Share, stringResource(R.string.share)) }
+        }
+        IconButton(enabled = !busy, onClick = {
+            work { snackbar.say(if (model.toGallery(picked)) inGallery else failed) }
+        }) { Icon(Icons.Rounded.PhotoLibrary, stringResource(R.string.save_to_gallery)) }
+        if (cloud) {
             IconButton(onClick = {
-                scope.launch {
-                    val done = model.toGallery(picked)
-                    snackbar.say(if (done) inGallery else failed)
-                }
-            }) { Icon(Icons.Rounded.PhotoLibrary, stringResource(R.string.save_to_gallery)) }
+                finish(R.plurals.staying_on_phone, { model.setKeep(picked, true) }) { model.undoKeep(picked) }
+            }) { Icon(Icons.Rounded.PushPin, stringResource(R.string.keep_here)) }
             IconButton(onClick = {
-                val ids = picked.map { it.id }
-                haptics.confirm()
-                model.moveToTrash(ids)
-                onSelect(emptySet())
-                val message = resources.getQuantityString(R.plurals.trashed, ids.size, ids.size)
-                scope.launch { snackbar.offerUndo(message, undo) { model.restore(ids) } }
-            }) { Icon(Icons.Rounded.Delete, stringResource(R.string.delete)) }
-        },
-    )
+                finish(R.plurals.leaving_phone, { model.setKeep(picked, false) }) { model.undoKeep(picked) }
+            }) { Icon(Icons.Rounded.PhonelinkErase, stringResource(R.string.remove_from_phone)) }
+        }
+        IconButton(onClick = {
+            val ids = picked.map { it.id }
+            finish(R.plurals.trashed, { model.moveToTrash(ids) }) { model.restore(ids) }
+        }) { Icon(Icons.Rounded.Delete, stringResource(R.string.delete)) }
+    }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun FilterChips(content: VaultContent, model: VaultViewModel) = Row(
+private fun Filters(content: VaultContent, model: VaultViewModel) = Row(
     horizontalArrangement = Arrangement.spacedBy(8.dp),
+    verticalAlignment = Alignment.CenterVertically,
     // Its own ground: the pictures scroll by underneath.
     modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)
         .horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
@@ -260,22 +308,22 @@ private fun FilterChips(content: VaultContent, model: VaultViewModel) = Row(
             modifier = Modifier.widthIn(max = 220.dp),
         )
     }
-    MediaKind.entries.forEach { kind ->
-        val on = filter.kind == kind && !threadsOpen
-        FilterChip(
-            selected = on,
-            onClick = { model.setFilter(filter.copy(kind = if (on) null else kind)) },
-            label = { Text(stringResource(kind.label)) },
-            leadingIcon = if (on) ({ Icon(Icons.Rounded.Check, null) }) else null,
-        )
+    // At most one of these at a time, so they stand together.
+    Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+        MediaKind.entries.forEachIndexed { index, kind ->
+            Toggle(
+                stringResource(kind.label), filter.kind == kind && !threadsOpen,
+                { on -> model.setFilter(filter.copy(kind = kind.takeIf { on })) },
+                shapes = connectedShapes(index, MediaKind.entries.size),
+            )
+        }
     }
-    if (content.boards.size > 1 && filter.thread == null) BoardChip(content.boards, filter, threadsOpen, model)
-    FilterChip(
-        selected = threadsOpen,
-        onClick = { model.showThreads(!threadsOpen) },
-        label = { Text(stringResource(R.string.threads)) },
-        leadingIcon = { Icon(Icons.Rounded.Forum, null) },
-    )
+    // Stays while it is on, or there would be nothing left to switch it off with.
+    if (content.someAway || filter.onPhone) {
+        Toggle(stringResource(R.string.on_this_phone), filter.onPhone && !threadsOpen, { model.setFilter(filter.copy(onPhone = it)) })
+    }
+    if (content.boards.size > 1 && filter.thread == null) BoardFilter(content.boards, filter, threadsOpen, model)
+    Toggle(stringResource(R.string.threads), threadsOpen, model::showThreads, icon = Icons.Rounded.Forum)
 }
 
 private val MediaKind.label: Int
@@ -286,25 +334,12 @@ private val MediaKind.label: Int
     }
 
 @Composable
-private fun BoardChip(boards: List<String>, filter: VaultFilter, threadsOpen: Boolean, model: VaultViewModel) = Box {
+private fun BoardFilter(boards: List<String>, filter: VaultFilter, threadsOpen: Boolean, model: VaultViewModel) = Box {
     var open by remember { mutableStateOf(false) }
-    FilterChip(
-        selected = filter.board != null && !threadsOpen,
-        onClick = { open = true },
-        label = { Text(filter.board?.let { boardName(it) } ?: stringResource(R.string.boards)) },
-    )
-    DropdownMenu(open, onDismissRequest = { open = false }) {
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.all_boards)) },
-            onClick = { open = false; model.setFilter(filter.copy(board = null)) },
-        )
-        boards.forEach { board ->
-            DropdownMenuItem(
-                text = { Text(boardName(board)) },
-                onClick = { open = false; model.setFilter(filter.copy(board = board)) },
-            )
-        }
-    }
+    Toggle(filter.board?.let { boardName(it) } ?: stringResource(R.string.boards), filter.board != null && !threadsOpen, { open = true })
+    @Composable
+    fun line(name: String, board: String?) = MenuLine.Pick(name, filter.board == board) { model.setFilter(filter.copy(board = board)) }
+    Menu(open, onDismiss = { open = false }, listOf(line(stringResource(R.string.all_boards), null)), boards.map { line(boardName(it), it) })
 }
 
 @Composable
@@ -461,15 +496,21 @@ private fun ThreadList(threads: List<KeptRow>, query: String, model: VaultViewMo
         return if (query.isNotBlank()) NoMatches(query, inside)
         else Message(Icons.Rounded.Forum, stringResource(R.string.no_kept_threads), inside, stringResource(R.string.no_kept_threads_hint))
     }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
-        items(threads, key = { threadKey(it.thread.board, it.thread.threadNo) }) { (thread, files) ->
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = padding.plus(horizontal = 16.dp, top = 8.dp, bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(RowGap),
+    ) {
+        itemsIndexed(threads, key = { _, it -> threadKey(it.thread.board, it.thread.threadNo) }) { index, (thread, files) ->
+            val touch = remember { MutableInteractionSource() }
             SwipeToDelete(
                 onDelete = {
                     model.deleteThread(thread) { undone -> scope.launch { snackbar.offerUndo(deleted, undo, undone) } }
                 },
-                modifier = Modifier.animateItem(),
+                modifier = Modifier.animateItem().clip(rowShape(touch, index, threads.size)),
             ) {
                 KeptThreadRow(
+                    touch = touch,
                     title = thread.title,
                     details = listOf(
                         "/${thread.board}/",

@@ -1,5 +1,7 @@
 package dev.stan.yotsuba.ui.components
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,16 +14,23 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.SearchOff
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -59,6 +68,7 @@ fun <T> LoadContent(state: Load<T>, onRetry: () -> Unit, modifier: Modifier = Mo
             title = errorText(state.error),
             modifier = modifier,
             action = stringResource(R.string.retry) to onRetry,
+            failed = true,
         )
         is Load.Ready -> content(state.value)
     }
@@ -70,7 +80,8 @@ fun LoadingScreen(modifier: Modifier = Modifier) {
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator(Modifier.size(64.dp)) }
 }
 
-/** An empty or failed screen. It scrolls, so pull to refresh works on it as well. */
+/** An empty or [failed] screen. It scrolls, so pull to refresh works on it as well. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun Message(
     icon: ImageVector,
@@ -78,23 +89,33 @@ fun Message(
     modifier: Modifier = Modifier,
     text: String? = null,
     action: Pair<String, () -> Unit>? = null,
+    failed: Boolean = false,
 ) {
+    val colors = MaterialTheme.colorScheme
+    var here by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { here = true }
+    val grown by animateFloatAsState(if (here) 1f else 0.5f, MaterialTheme.motionScheme.slowSpatialSpec(), label = "shape")
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(icon, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
-        Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-        if (text != null) {
-            Text(
-                text,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(bottom = 12.dp)) {
+            Box(
+                Modifier.size(128.dp)
+                    .graphicsLayer { scaleX = grown; scaleY = grown; rotationZ = (grown - 1f) * 90f }
+                    .background(
+                        if (failed) colors.errorContainer else colors.primaryContainer,
+                        (if (failed) MaterialShapes.SoftBurst else MaterialShapes.Cookie9Sided).toShape(),
+                    ),
             )
+            Icon(icon, null, Modifier.size(56.dp), tint = if (failed) colors.onErrorContainer else colors.onPrimaryContainer)
         }
-        if (action != null) Button(onClick = action.second) { Text(action.first) }
+        Text(title, style = MaterialTheme.typography.headlineSmallEmphasized, textAlign = TextAlign.Center)
+        if (text != null) {
+            Text(text, style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
+        }
+        if (action != null) Button(onClick = action.second, Modifier.padding(top = 8.dp)) { Text(action.first) }
     }
 }
 

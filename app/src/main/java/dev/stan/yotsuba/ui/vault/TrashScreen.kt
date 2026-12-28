@@ -14,25 +14,26 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.RestoreFromTrash
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.stan.yotsuba.R
 import dev.stan.yotsuba.ui.LocalNav
-import dev.stan.yotsuba.ui.components.BackButton
 import dev.stan.yotsuba.ui.components.ConfirmDialog
+import dev.stan.yotsuba.ui.components.IconButton
+import dev.stan.yotsuba.ui.components.LargeBar
 import dev.stan.yotsuba.ui.components.LoadingScreen
 import dev.stan.yotsuba.ui.components.LocalApp
 import dev.stan.yotsuba.ui.components.Message
@@ -54,26 +55,25 @@ fun TrashScreen() {
     val target = picked.ifEmpty { all.map { it.id } }
     BackHandler(enabled = picked.isNotEmpty()) { selected = emptySet() }
 
+    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
+        Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
-            TopAppBar(
-                navigationIcon = { BackButton(nav::back) },
-                title = {
-                    Text(if (picked.isEmpty()) stringResource(R.string.trash) else pluralStringResource(R.plurals.selected, picked.size, picked.size))
-                },
-                actions = {
-                    if (target.isNotEmpty()) {
-                        IconButton(onClick = {
-                            haptics.confirm()
-                            app.scope.launch { app.vault.restore(target) }
-                            selected = emptySet()
-                        }) { Icon(Icons.Rounded.RestoreFromTrash, stringResource(R.string.restore)) }
-                        IconButton(onClick = { deleting = target }) {
-                            Icon(Icons.Rounded.DeleteForever, stringResource(if (picked.isEmpty()) R.string.empty_trash else R.string.delete))
-                        }
+            LargeBar(
+                if (picked.isEmpty()) stringResource(R.string.trash) else pluralStringResource(R.plurals.selected, picked.size, picked.size),
+                scroll, nav::back,
+            ) {
+                if (target.isNotEmpty()) {
+                    IconButton(onClick = {
+                        haptics.confirm()
+                        app.scope.launch { app.vault.restore(target) }
+                        selected = emptySet()
+                    }) { Icon(Icons.Rounded.RestoreFromTrash, stringResource(R.string.restore)) }
+                    IconButton(onClick = { deleting = target }) {
+                        Icon(Icons.Rounded.DeleteForever, stringResource(if (picked.isEmpty()) R.string.empty_trash else R.string.delete))
                     }
-                },
-            )
+                }
+            }
         },
     ) { padding ->
         when {

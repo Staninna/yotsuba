@@ -11,6 +11,7 @@ import coil3.request.ImageRequest
 import dev.stan.yotsuba.data.media.VideoCache
 import dev.stan.yotsuba.domain.model.NetworkStatus
 import dev.stan.yotsuba.domain.model.Settings
+import dev.stan.yotsuba.ui.components.LocalApp
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -33,15 +34,38 @@ internal fun precacheAllowance(settings: Settings, status: NetworkStatus): Int =
  * Fetches the next pages before they are swiped to, into the caches the pages read from.
  * Moving on drops whatever fell out of the window.
  */
-internal class Precacher(private val context: Context, private val scope: CoroutineScope) {
+internal class Precacher(
+    private val context: Context,
+    private val scope: CoroutineScope,
+    /** Fetches a file from Nextcloud by its ID. */
+    private val bring: suspend (String) -> Unit,
+) {
     private val inFlight = mutableMapOf<String, Job>()
 
     fun retarget(pages: List<ViewerPage>) {
-        val wanted = pages.filter { it.file == null }.mapNotNull { p -> p.url?.let { it to p.isVideo } }.toMap()
+        // One the user sent off this phone comes back when it is asked for, not in passing.
+        val wanted = pages.filter { it.file == null && it.keep != false }
+            .mapNotNull { p -> (if (p.inCloud) p.savedId else p.url)?.let { it to p } }.toMap()
         inFlight.keys.filter { it !in wanted }.forEach { inFlight.remove(it)?.cancel() }
         // A finished job stays in the map, so a page is fetched once per stay in the window.
-        wanted.forEach { (url, video) ->
-            inFlight.getOrPut(url) { scope.launch { if (video) fetchVideo(url) else fetchImage(url) } }
+        wanted.forEach { (address, page) ->
+            inFlight.getOrPut(address) {
+                scope.launch {
+                    when {
+                        page.inCloud -> fetchSaved(address)
+                        page.isVideo -> fetchVideo(address)
+                        else -> fetchImage(address)
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun fetchSaved(id: String) {
+        try {
+            bring(id)
+        } catch (_: IOException) {
+            // The page asks again when it gets there, and says what is wrong.
         }
     }
 
@@ -64,5 +88,6 @@ internal class Precacher(private val context: Context, private val scope: Corout
 internal fun rememberPrecacher(): Precacher {
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
-    return remember(scope) { Precacher(context, scope) }
+    val app = LocalApp.current
+    return remember(scope, app) { Precacher(context, scope, app.sync::bring) }
 }

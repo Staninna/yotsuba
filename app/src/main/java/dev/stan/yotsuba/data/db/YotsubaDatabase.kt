@@ -79,7 +79,8 @@ data class ClaimedPostEntity(
  *
  * - `onPhone = 0, uploadedAt = null`: asked for, still to be fetched from [sourceUrl].
  * - `onPhone = 1, uploadedAt = null`: here, still to be uploaded.
- * - `onPhone = 0, uploadedAt` set: only on the server; the sync brings it back.
+ * - `onPhone = 0, uploadedAt` set: only on the server; the sync brings it back, unless [away]
+ *   says that is where it belongs.
  */
 @Entity(
     tableName = "media",
@@ -112,6 +113,12 @@ data class MediaEntity(
     val uploadedAt: Long? = null,
     val trashedAt: Long? = null,
     val error: String? = null,
+    /** When it was last opened, give or take half an hour. */
+    val usedAt: Long? = null,
+    /** The user's word on this one file: always on this phone, or not here. Null follows the settings. */
+    val keep: Boolean? = null,
+    /** Gone from this phone on purpose, with its preview left behind. */
+    @ColumnInfo(defaultValue = "0") val away: Boolean = false,
 )
 
 /** A whole thread as text, kept because the user watches it or saved something from it. */
@@ -166,7 +173,7 @@ data class LegacyVaultEntity(@PrimaryKey val id: Int = 1, val files: Int)
         BookmarkEntity::class, HistoryEntity::class, HiddenThreadEntity::class, ClaimedPostEntity::class,
         MediaEntity::class, ThreadEntity::class, PostSearchEntity::class, RemoteDeleteEntity::class, LegacyVaultEntity::class,
     ],
-    version = 14,
+    version = 15,
     exportSchema = true,
 )
 abstract class YotsubaDatabase : RoomDatabase() {
@@ -178,7 +185,7 @@ abstract class YotsubaDatabase : RoomDatabase() {
     companion object {
         fun open(context: Context): YotsubaDatabase =
             Room.databaseBuilder(context, YotsubaDatabase::class.java, "yotsuba.db")
-                .addMigrations(MIGRATION_13_14)
+                .addMigrations(MIGRATION_13_14, MIGRATION_14_15)
                 .build()
     }
 }
@@ -226,5 +233,14 @@ val MIGRATION_13_14 = object : Migration(13, 14) {
                 "notindexed=`board`, notindexed=`threadNo`, notindexed=`postNo`)",
         )
         db.execSQL("CREATE TABLE IF NOT EXISTS `remote_deletes` (`path` TEXT NOT NULL, PRIMARY KEY(`path`))")
+    }
+}
+
+/** 3.0 to 3.1: files can live on Nextcloud alone. */
+val MIGRATION_14_15 = object : Migration(14, 15) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `media` ADD COLUMN `usedAt` INTEGER")
+        db.execSQL("ALTER TABLE `media` ADD COLUMN `keep` INTEGER")
+        db.execSQL("ALTER TABLE `media` ADD COLUMN `away` INTEGER NOT NULL DEFAULT 0")
     }
 }

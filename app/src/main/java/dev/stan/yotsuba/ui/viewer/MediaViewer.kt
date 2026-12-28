@@ -15,18 +15,22 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.areStatusBarsVisible
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.systemGestures
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Comment
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
@@ -38,12 +42,9 @@ import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.CircularWavyProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -54,6 +55,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -68,9 +70,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.toggleableState
-import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -85,9 +85,12 @@ import dev.stan.yotsuba.domain.text.Urls
 import dev.stan.yotsuba.ui.LocalNav
 import dev.stan.yotsuba.ui.ThreadViewerRoute
 import dev.stan.yotsuba.ui.VaultViewerRoute
+import dev.stan.yotsuba.ui.components.IconButton
 import dev.stan.yotsuba.ui.components.Load
 import dev.stan.yotsuba.ui.components.LoadContent
 import dev.stan.yotsuba.ui.components.LocalApp
+import dev.stan.yotsuba.ui.components.Menu
+import dev.stan.yotsuba.ui.components.MenuLine
 import dev.stan.yotsuba.ui.components.copy
 import dev.stan.yotsuba.ui.components.offerUndo
 import dev.stan.yotsuba.ui.components.openUrl
@@ -128,7 +131,8 @@ private fun MediaViewer(model: ViewerViewModel, nameOf: (ViewerPage) -> String?)
 
 /**
  * The files one above the other, and over them the replies. Up and down moves between files,
- * left opens the replies of the post on screen, right goes back one step.
+ * left opens the replies of the post on screen, right goes back one step. From the side of
+ * the screen it is always back.
  */
 @Composable
 private fun Feed(state: ViewerState, model: ViewerViewModel, nameOf: (ViewerPage) -> String?) {
@@ -144,6 +148,7 @@ private fun Feed(state: ViewerState, model: ViewerViewModel, nameOf: (ViewerPage
     val pip = rememberPipController(feed) { pages.lastIndex }
     val current = pages.getOrNull(feed.currentPage)
     val behaviour = state.setup.behaviour
+    val gestures = WindowInsets.systemGestures
     val chrome = feed.chromeVisible && !pip.inPipMode && stack.onMedia
 
     ViewerEffects(state, feed, pip, stack, chrome)
@@ -157,6 +162,9 @@ private fun Feed(state: ViewerState, model: ViewerViewModel, nameOf: (ViewerPage
 
     val removed = stringResource(R.string.moved_to_trash)
     val undo = stringResource(R.string.undo)
+    val leaving = pluralStringResource(R.plurals.leaving_phone, 1, 1)
+    // Sent off this phone while they were on screen: the page must not fetch them right back.
+    val sentAway = remember { mutableStateSetOf<String>() }
     val actions = remember(model) {
         ViewerActions(
             onSave = { if (model.save(it)) haptics.confirm() },
@@ -165,6 +173,15 @@ private fun Feed(state: ViewerState, model: ViewerViewModel, nameOf: (ViewerPage
                 scope.launch { snackbar.offerUndo(removed, undo) { model.undoRemove(page) } }
             },
             onReplies = { page -> page.postNo?.let { stack.push(ViewerEntry.Panel(it)) } },
+            onKeep = { page ->
+                sentAway -= page.id
+                model.setKeep(page, if (page.keep == true) null else true)
+            },
+            onSendAway = { page ->
+                sentAway += page.id
+                model.setKeep(page, false)
+                scope.launch { snackbar.offerUndo(leaving, undo) { sentAway -= page.id; model.setKeep(page, page.keep) } }
+            },
         )
     }
 
@@ -175,14 +192,17 @@ private fun Feed(state: ViewerState, model: ViewerViewModel, nameOf: (ViewerPage
             .pointerInput(Unit) {
                 lockPagerOnHorizontalIntent(onLock = { feed.pagerLocked = true }, onRelease = { feed.pagerLocked = false })
             }
-            .pointerInput(pip.inPipMode) {
+            .pointerInput(pip.inPipMode, behaviour.swipeLeftIsBack) {
                 if (pip.inPipMode) return@pointerInput
+                val back = { if (stack.size > 1) stack.pop() else nav.back() }
                 detectViewerSwipe(
-                    onSwipeLeft = {
+                    gestures,
+                    onBack = back,
+                    onSwipeLeft = if (behaviour.swipeLeftIsBack) back else ({
                         val post = (stack.top as? ViewerEntry.Media)?.let { pages.getOrNull(it.index)?.postNo }
                         if (post != null && post in model.thread.value.byNo) stack.push(ViewerEntry.Panel(post))
-                    },
-                    onSwipeRight = { if (stack.size > 1) stack.pop() else nav.back() },
+                    }),
+                    onSwipeRight = back,
                 )
             },
     ) {
@@ -194,6 +214,7 @@ private fun Feed(state: ViewerState, model: ViewerViewModel, nameOf: (ViewerPage
         ) { index ->
             val page = pages.getOrNull(index) ?: return@VerticalPager
             val selected = feed.currentPage == index
+            val holdBack = state.setup.holdBack || page.id in sentAway
             val onHold = {
                 if (behaviour.holdToSave && page.vaultId == null) {
                     haptics.longPress()
@@ -207,6 +228,8 @@ private fun Feed(state: ViewerState, model: ViewerViewModel, nameOf: (ViewerPage
                     selected = selected && stack.onMedia,
                     behaviour = behaviour,
                     once = ViewerChoices.autoAdvance,
+                    holdBack = holdBack,
+                    bring = model::bring,
                     onEnded = { feed.advance(pages.size) },
                     onHold = onHold,
                     chrome = chrome,
@@ -217,13 +240,14 @@ private fun Feed(state: ViewerState, model: ViewerViewModel, nameOf: (ViewerPage
                     selected = selected && stack.onMedia,
                     playing = feed.playbackOn,
                     muted = ViewerChoices.muted,
-                    holdBack = state.setup.holdBack,
+                    holdBack = holdBack,
+                    bring = model::bring,
                     onTap = feed::toggleChrome,
                     onHold = onHold,
                 )
             }
         }
-        if (current != null) Chrome(chrome, current, pages.size, thread, feed, pip, model, actions, snackbar)
+        if (current != null) Chrome(chrome, current, pages.size, thread, feed, pip, model, actions, state.cloud, snackbar)
         Panels(stack, thread, state.setup.fullPictures, onMedia = { postNo ->
             val index = pages.indexOfFirst { it.postNo == postNo && it.threadNo == current?.threadNo }
             if (index >= 0) stack.push(ViewerEntry.Media(index))
@@ -239,6 +263,7 @@ private fun Feed(state: ViewerState, model: ViewerViewModel, nameOf: (ViewerPage
 }
 
 /** What happens around the pages: hiding controls, fetching ahead, the screen staying on. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ViewerEffects(state: ViewerState, feed: MediaFeedState, pip: PipController, stack: ViewerStack, chrome: Boolean) {
     // Starts over on every touch of a control and waits out a drag of the seek bar or an open menu.
@@ -270,10 +295,12 @@ private fun ViewerEffects(state: ViewerState, feed: MediaFeedState, pip: PipCont
     }
 
     // The status bar's icons go white over the black, and the bars leave with the controls.
-    val bars = (view.context as? Activity)?.window?.let { WindowCompat.getInsetsController(it, view) } ?: return
+    // Remembered, because every call makes a new one, and a new key below shows the bars again.
+    val bars = remember(view) { (view.context as? Activity)?.window?.let { WindowCompat.getInsetsController(it, view) } } ?: return
     DisposableEffect(bars) {
         val light = bars.isAppearanceLightStatusBars
-        bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        // The other behaviour, bars that only peek in, switches Android's back gesture off while they are hidden.
+        bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
         onDispose {
             bars.isAppearanceLightStatusBars = light
             bars.show(WindowInsetsCompat.Type.systemBars())
@@ -283,6 +310,9 @@ private fun ViewerEffects(state: ViewerState, feed: MediaFeedState, pip: PipCont
         if (stack.onMedia) bars.isAppearanceLightStatusBars = false
         if (chrome || !stack.onMedia) bars.show(WindowInsetsCompat.Type.systemBars()) else bars.hide(WindowInsetsCompat.Type.systemBars())
     }
+    // Swiped in by hand they would stay over the picture. The controls come along, and take them away again.
+    val swipedIn = WindowInsets.areStatusBarsVisible
+    LaunchedEffect(swipedIn) { if (swipedIn && stack.onMedia) feed.chromeVisible = true }
 }
 
 private val ViewerPage.pipInfo get() = PipMediaInfo(width, height, isVideo)
@@ -326,6 +356,10 @@ private class ViewerActions(
     val onSave: (ViewerPage) -> Unit,
     val onRemove: (ViewerPage) -> Unit,
     val onReplies: (ViewerPage) -> Unit,
+    /** Keeps the file on this phone whatever the settings say, or stops doing so. */
+    val onKeep: (ViewerPage) -> Unit,
+    /** Leaves the file to Nextcloud. */
+    val onSendAway: (ViewerPage) -> Unit,
 )
 
 /** The name above, the buttons below, within reach of a thumb. */
@@ -340,6 +374,7 @@ private fun BoxScope.Chrome(
     pip: PipController,
     model: ViewerViewModel,
     actions: ViewerActions,
+    cloud: Boolean,
     snackbar: SnackbarHostState,
 ) {
     val nav = LocalNav.current
@@ -386,8 +421,9 @@ private fun BoxScope.Chrome(
         HorizontalFloatingToolbar(expanded = true, modifier = Modifier.notifyOnPress(feed::touchChrome)) {
             if (page.postNo != null && page.postNo in thread.byNo) {
                 val replies = remember(thread, page.postNo) { thread.graph.descendantsOf(page.postNo).size }
-                IconButton(onClick = { actions.onReplies(page) }) {
-                    BadgedBox(badge = { if (replies > 0) Badge { Text("$replies") } }) {
+                // Around the button, which would cut the badge off at its round edge, and moved back onto the icon.
+                BadgedBox(badge = { if (replies > 0) Badge(Modifier.offset((-12).dp, 12.dp).clearAndSetSemantics {}) { Text("$replies") } }) {
+                    IconButton(onClick = { actions.onReplies(page) }) {
                         Icon(Icons.AutoMirrored.Rounded.Comment, pluralStringResource(R.plurals.replies, replies, replies))
                     }
                 }
@@ -415,7 +451,7 @@ private fun BoxScope.Chrome(
                     Icon(Icons.AutoMirrored.Rounded.OpenInNew, stringResource(R.string.open_thread))
                 }
             }
-            MoreMenu(page, feed, pip, model, snackbar, scope)
+            MoreMenu(page, feed, pip, model, actions.takeIf { cloud && page.vaultId != null }, snackbar, scope)
         }
     }
 }
@@ -447,6 +483,8 @@ private fun MoreMenu(
     feed: MediaFeedState,
     pip: PipController,
     model: ViewerViewModel,
+    /** Null for a file that has no other place to be. */
+    space: ViewerActions?,
     snackbar: SnackbarHostState,
     scope: CoroutineScope,
 ) {
@@ -454,32 +492,23 @@ private fun MoreMenu(
     val copied = stringResource(R.string.copied)
     val inGallery = stringResource(R.string.saved_to_gallery)
     val failed = stringResource(R.string.file_not_available)
-    fun pick(action: () -> Unit) = { feed.menuOpen = false; action() }
     DisposableEffect(feed) { onDispose { feed.menuOpen = false } }
     Box {
         IconButton(onClick = { feed.menuOpen = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.more)) }
-        DropdownMenu(feed.menuOpen, onDismissRequest = { feed.menuOpen = false }) {
-            val advance = ViewerChoices.autoAdvance
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.auto_advance)) },
-                trailingIcon = { if (advance) Icon(Icons.Rounded.Check, null) },
-                onClick = pick { ViewerChoices.autoAdvance = !advance },
-                modifier = Modifier.semantics { toggleableState = ToggleableState(advance) },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.picture_in_picture)) },
-                onClick = pick { pip.enter(page.pipInfo, feed.playbackOn) },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.save_to_gallery)) },
-                onClick = pick { scope.launch { snackbar.say(if (model.toGallery(page)) inGallery else failed) } },
-            )
-            if (page.url != null) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.copy_file_url)) },
-                    onClick = pick { scope.launch { clipboard.copy(page.url); snackbar.say(copied) } },
-                )
-            }
-        }
+        Menu(
+            feed.menuOpen, onDismiss = { feed.menuOpen = false },
+            listOf(
+                MenuLine.Switch(stringResource(R.string.auto_advance), ViewerChoices.autoAdvance) { ViewerChoices.autoAdvance = it },
+                MenuLine.Act(stringResource(R.string.picture_in_picture)) { pip.enter(page.pipInfo, feed.playbackOn) },
+            ),
+            listOfNotNull(
+                space?.let { MenuLine.Switch(stringResource(R.string.keep_here), page.keep == true) { _ -> it.onKeep(page) } },
+                space?.takeIf { page.file != null }?.let { MenuLine.Act(stringResource(R.string.remove_from_phone)) { it.onSendAway(page) } },
+            ),
+            listOfNotNull(
+                MenuLine.Act(stringResource(R.string.save_to_gallery)) { scope.launch { snackbar.say(if (model.toGallery(page)) inGallery else failed) } },
+                page.url?.let { MenuLine.Act(stringResource(R.string.copy_file_url)) { scope.launch { clipboard.copy(it); snackbar.say(copied) } } },
+            ),
+        )
     }
 }

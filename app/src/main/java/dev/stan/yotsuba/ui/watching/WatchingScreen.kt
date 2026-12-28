@@ -1,7 +1,10 @@
 package dev.stan.yotsuba.ui.watching
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,14 +16,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.BookmarkRemove
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.History
@@ -30,22 +32,16 @@ import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Badge
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -69,7 +65,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -85,12 +80,19 @@ import dev.stan.yotsuba.domain.model.threadKey
 import dev.stan.yotsuba.domain.text.TimeFormat
 import dev.stan.yotsuba.ui.LocalNav
 import dev.stan.yotsuba.ui.components.BackButton
+import dev.stan.yotsuba.ui.components.BlockTitle
 import dev.stan.yotsuba.ui.components.ConfirmDialog
+import dev.stan.yotsuba.ui.components.IconButton
+import dev.stan.yotsuba.ui.components.LargeBar
 import dev.stan.yotsuba.ui.components.LoadingScreen
 import dev.stan.yotsuba.ui.components.LocalApp
+import dev.stan.yotsuba.ui.components.Menu
+import dev.stan.yotsuba.ui.components.MenuLine
 import dev.stan.yotsuba.ui.components.Message
 import dev.stan.yotsuba.ui.components.NoMatches
+import dev.stan.yotsuba.ui.components.OneOf
 import dev.stan.yotsuba.ui.components.RefreshBox
+import dev.stan.yotsuba.ui.components.RowGap
 import dev.stan.yotsuba.ui.components.SearchField
 import dev.stan.yotsuba.ui.components.Sheet
 import dev.stan.yotsuba.ui.components.SheetRow
@@ -98,7 +100,9 @@ import dev.stan.yotsuba.ui.components.SheetTitle
 import dev.stan.yotsuba.ui.components.SwipeToDelete
 import dev.stan.yotsuba.ui.components.Thumbnail
 import dev.stan.yotsuba.ui.components.offerUndo
+import dev.stan.yotsuba.ui.components.plus
 import dev.stan.yotsuba.ui.components.rememberHaptics
+import dev.stan.yotsuba.ui.components.rowShape
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.launch
 
@@ -119,7 +123,7 @@ fun WatchingScreen(padding: PaddingValues, reselected: SharedFlow<Unit>) {
     val snackbar = remember { SnackbarHostState() }
     val watchedList = rememberLazyListState()
     val historyList = rememberLazyListState()
-    val scroll = TopAppBarDefaults.enterAlwaysScrollBehavior()
+    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     LifecycleResumeEffect(model) {
         model.onVisible()
@@ -150,22 +154,20 @@ fun WatchingScreen(padding: PaddingValues, reselected: SharedFlow<Unit>) {
                         },
                     )
                 } else {
-                    TopAppBar(
-                        scrollBehavior = scroll,
-                        colors = TopAppBarDefaults.topAppBarColors(scrolledContainerColor = MaterialTheme.colorScheme.surface),
-                        title = { Title(checking) },
-                        actions = {
-                            if (tab == WATCHED) WatchedActions(watched, model) else HistoryActions(history, model) { searching = true }
-                            val nav = LocalNav.current
-                            IconButton(onClick = nav::settings) { Icon(Icons.Rounded.Settings, stringResource(R.string.settings)) }
-                        },
-                    )
+                    LargeBar(
+                        stringResource(R.string.tab_watching), scroll,
+                        subtitle = checking?.takeIf { it.total > 0 }?.let { stringResource(R.string.checking, it.done, it.total) },
+                    ) {
+                        if (tab == WATCHED) WatchedActions(watched, model) else HistoryActions(history, model) { searching = true }
+                        val nav = LocalNav.current
+                        IconButton(onClick = nav::settings) { Icon(Icons.Rounded.Settings, stringResource(R.string.settings)) }
+                    }
                 }
-                PrimaryTabRow(tab) {
-                    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
-                    Tab(tab == WATCHED, onClick = { tab = WATCHED }, text = { Text(stringResource(R.string.watched)) }, unselectedContentColor = quiet)
-                    Tab(tab == HISTORY, onClick = { tab = HISTORY }, text = { Text(stringResource(R.string.history)) }, unselectedContentColor = quiet)
-                }
+                OneOf(
+                    listOf(WATCHED, HISTORY), tab, { stringResource(if (it == WATCHED) R.string.watched else R.string.history) },
+                    // Its own ground: the threads scroll by underneath.
+                    Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 16.dp),
+                ) { tab = it }
             }
         },
     ) { inner ->
@@ -175,36 +177,14 @@ fun WatchingScreen(padding: PaddingValues, reselected: SharedFlow<Unit>) {
 }
 
 @Composable
-private fun Title(checking: Checking?) = Column {
-    Text(stringResource(R.string.tab_watching))
-    if (checking != null && checking.total > 0) {
-        Text(
-            stringResource(R.string.checking, checking.done, checking.total),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
 private fun WatchedActions(content: WatchedContent?, model: WatchingViewModel) = Box {
     var open by remember { mutableStateOf(false) }
     IconButton(onClick = { open = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.more)) }
-    DropdownMenu(open, onDismissRequest = { open = false }) {
-        BookmarkSortOrder.entries.forEach { sort ->
-            DropdownMenuItem(
-                text = { Text(stringResource(sort.label)) },
-                trailingIcon = { if (sort == content?.sort) Icon(Icons.Rounded.Check, null) },
-                onClick = { open = false; model.setSort(sort) },
-            )
-        }
-        HorizontalDivider()
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.remove_gone)) },
-            enabled = content?.anyGone == true,
-            onClick = { open = false; model.removeGone() },
-        )
-    }
+    Menu(
+        open, onDismiss = { open = false },
+        BookmarkSortOrder.entries.map { sort -> MenuLine.Pick(stringResource(sort.label), sort == content?.sort) { model.setSort(sort) } },
+        listOf(MenuLine.Act(stringResource(R.string.remove_gone), content?.anyGone == true, model::removeGone)),
+    )
 }
 
 private val BookmarkSortOrder.label: Int
@@ -258,11 +238,16 @@ private fun WatchedList(
         )
     }
     RefreshBox(refreshing, model::refresh, padding, Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize(), list, contentPadding = padding) {
-            items(content.threads, key = { threadKey(it.board, it.threadNo) }) { b ->
-                SwipeToDelete(onDelete = { unwatch(b) }, Modifier.animateItem()) {
+        LazyColumn(
+            Modifier.fillMaxSize(), list,
+            contentPadding = padding.plus(horizontal = 16.dp, top = 8.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(RowGap),
+        ) {
+            itemsIndexed(content.threads, key = { _, it -> threadKey(it.board, it.threadNo) }) { index, b ->
+                val touch = remember { MutableInteractionSource() }
+                SwipeToDelete(onDelete = { unwatch(b) }, Modifier.animateItem().clip(rowShape(touch, index, content.threads.size))) {
                     WatchedRow(
-                        b,
+                        b, touch,
                         onClick = { nav.thread(b.board, b.threadNo) },
                         onHold = { haptics.longPress(); sheet = b },
                     )
@@ -276,7 +261,8 @@ private fun WatchedList(
 }
 
 @Composable
-private fun WatchedRow(b: Bookmark, onClick: () -> Unit, onHold: () -> Unit) = ThreadLine(
+private fun WatchedRow(b: Bookmark, touch: MutableInteractionSource, onClick: () -> Unit, onHold: () -> Unit) = ThreadLine(
+    touch = touch,
     thumbnail = b.thumbnailUrl,
     title = b.displayTitle,
     details = listOfNotNull(
@@ -354,25 +340,23 @@ private fun HistoryList(
             modifier = inside,
             text = stringResource(if (content.recording) R.string.no_history_hint else R.string.history_off_hint),
         )
-        else -> LazyColumn(Modifier.fillMaxSize(), list, contentPadding = padding) {
+        else -> LazyColumn(
+            Modifier.fillMaxSize(), list,
+            contentPadding = padding.plus(horizontal = 16.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(RowGap),
+        ) {
             if (!content.recording) item(key = "off") { HistoryOff() }
             content.groups.forEach { (bucket, entries) ->
-                item(key = bucket.name) {
-                    Text(
-                        stringResource(bucket.label),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp).semantics { heading() },
-                    )
-                }
-                items(entries, key = { threadKey(it.board, it.threadNo) }) { entry ->
+                item(key = bucket.name) { BlockTitle(stringResource(bucket.label)) }
+                itemsIndexed(entries, key = { _, it -> threadKey(it.board, it.threadNo) }) { index, entry ->
+                    val touch = remember { MutableInteractionSource() }
                     SwipeToDelete(
                         onDelete = {
                             model.removeVisit(entry)
                             scope.launch { snackbar.offerUndo(removed, undo) { model.restoreVisit(entry) } }
                         },
-                        modifier = Modifier.animateItem(),
-                    ) { HistoryRow(entry) { nav.thread(entry.board, entry.threadNo, entry.lastScrollPostNo) } }
+                        modifier = Modifier.animateItem().clip(rowShape(touch, index, entries.size)),
+                    ) { HistoryRow(entry, touch) { nav.thread(entry.board, entry.threadNo, entry.lastScrollPostNo) } }
                 }
             }
         }
@@ -388,7 +372,8 @@ private val HistoryBucket.label: Int
     }
 
 @Composable
-private fun HistoryRow(entry: HistoryEntry, onClick: () -> Unit) = ThreadLine(
+private fun HistoryRow(entry: HistoryEntry, touch: MutableInteractionSource, onClick: () -> Unit) = ThreadLine(
+    touch = touch,
     thumbnail = entry.thumbnailUrl,
     title = entry.displayTitle,
     details = "/${entry.board}/ · ${TimeFormat.relativeMillis(entry.viewedAt)}",
@@ -400,7 +385,7 @@ private fun HistoryRow(entry: HistoryEntry, onClick: () -> Unit) = ThreadLine(
 private fun HistoryOff() = Surface(
     color = MaterialTheme.colorScheme.surfaceContainerHigh,
     shape = RoundedCornerShape(24.dp),
-    modifier = Modifier.fillMaxWidth().padding(16.dp),
+    modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
 ) {
     Row(Modifier.padding(16.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
         Icon(Icons.Rounded.PauseCircle, null)
@@ -413,7 +398,8 @@ private fun HistoryOff() = Surface(
 
 /** A thread in a list: its picture, what it is about, and a column of [marks] on the right. */
 @Composable
-fun ThreadLine(
+private fun ThreadLine(
+    touch: MutableInteractionSource,
     thumbnail: Any?,
     title: String,
     details: String,
@@ -421,16 +407,16 @@ fun ThreadLine(
     onHold: (() -> Unit)? = null,
     faded: Boolean = false,
     marks: @Composable () -> Unit = {},
-) = Surface(color = MaterialTheme.colorScheme.surface) {
+) = Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .combinedClickable(onClick = onClick, onLongClick = onHold)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .combinedClickable(touch, LocalIndication.current, onClick = onClick, onLongClick = onHold)
+            .padding(start = 12.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
     ) {
-        Thumbnail(thumbnail, null, Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)))
+        Thumbnail(thumbnail, null, Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)))
         Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
             Text(
                 title,

@@ -1,6 +1,7 @@
 package dev.stan.yotsuba.ui.thread
 
 import androidx.compose.runtime.Immutable
+import dev.stan.yotsuba.data.vault.SavedCopy
 import dev.stan.yotsuba.domain.model.ArchiveSource
 import dev.stan.yotsuba.domain.model.Board
 import dev.stan.yotsuba.domain.model.NetworkError
@@ -144,8 +145,8 @@ data class PostUiState(
     /** Posts quoting this one, in thread order. */
     val backlinks: List<Long> = emptyList(),
     val save: SaveState? = null,
-    /** The vault's own file when the attachment is saved, so nothing is fetched twice. */
-    val savedPath: String? = null,
+    /** The vault's copy when the attachment is saved, so nothing is fetched twice. */
+    val copy: SavedCopy? = null,
     /** Briefly true after a quotelink jump landed on this post. */
     val highlighted: Boolean = false,
     /** How many posts in the thread share this post's poster ID; 0 without an ID. */

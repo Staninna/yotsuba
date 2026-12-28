@@ -56,6 +56,8 @@ data class VaultContent(
     val threads: List<KeptRow>?,
     /** The title of the thread [filter] is set to. */
     val threadTitle: String?,
+    /** Some files are only on Nextcloud, so there is a difference to filter on. */
+    val someAway: Boolean,
     /** Nothing was ever kept: no files and no threads. */
     val isEmpty: Boolean,
 )
@@ -81,6 +83,10 @@ class VaultViewModel(private val app: AppContainer) : ViewModel() {
         items?.let { vaultContent(it, threads, ask.filter, ask.query, ask.threads, hits.takeIf { asked == ask.query }.orEmpty()) }
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    /** There is a Nextcloud, so files can leave this phone. */
+    val cloud: StateFlow<Boolean> = app.cloud.record.map { it.filesMayLeave }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
     fun search(text: String) { ask.value = ask.value.copy(query = text) }
     fun setFilter(filter: VaultFilter) { ask.value = ask.value.copy(filter = filter, threads = false) }
     fun showThreads(on: Boolean) { ask.value = ask.value.copy(threads = on) }
@@ -99,13 +105,26 @@ class VaultViewModel(private val app: AppContainer) : ViewModel() {
         }
     }
 
-    /** A share sheet for the files that are on the phone, or null when none is. */
-    suspend fun share(media: List<SavedMedia>): Intent? = outgoing(media)?.let { attempt { app.export.shareIntent(it) } }
+    /** Keeps [media] on this phone whatever the settings say, or with false on Nextcloud only. */
+    fun setKeep(media: List<SavedMedia>, keep: Boolean) {
+        app.scope.launch { vault.setKeep(media.map { it.id }, keep) }
+    }
 
-    suspend fun toGallery(media: List<SavedMedia>): Boolean = outgoing(media)?.let { attempt { app.export.toGallery(it) } } != null
+    /** Puts back what [media] said before [setKeep]. */
+    fun undoKeep(media: List<SavedMedia>) {
+        app.scope.launch { media.groupBy { it.keep }.forEach { (keep, files) -> vault.setKeep(files.map { it.id }, keep) } }
+    }
 
-    private fun outgoing(media: List<SavedMedia>): List<Outgoing>? =
-        media.filter { it.onPhone }.map { Outgoing(vault.file(it), it.filename, it.ext) }.ifEmpty { null }
+    /** A share sheet for the files, or null when they can't all be had. */
+    suspend fun share(media: List<SavedMedia>): Intent? = attempt { outgoing(media)?.let { app.export.shareIntent(it) } }
+
+    suspend fun toGallery(media: List<SavedMedia>): Boolean = attempt { outgoing(media)?.let { app.export.toGallery(it) } } != null
+
+    /** Fetches what only Nextcloud has. Files that never arrived anywhere are left out. */
+    private suspend fun outgoing(media: List<SavedMedia>): List<Outgoing>? {
+        media.filter { it.onlyInCloud }.forEach { app.sync.bring(it.id) }
+        return media.filter { it.onPhone || it.onlyInCloud }.map { Outgoing(vault.file(it), it.filename, it.ext) }.ifEmpty { null }
+    }
 
     private suspend fun <T> attempt(work: suspend () -> T): T? = try {
         work()
@@ -173,6 +192,7 @@ internal fun vaultContent(
         threadTitle = filter.thread?.let { key ->
             threads.firstOrNull { threadKey(it.board, it.threadNo) == key }?.title ?: shown.firstOrNull()?.subject ?: key
         },
+        someAway = items.any { it.onlyInCloud },
         isEmpty = items.isEmpty() && threads.isEmpty(),
     )
 }

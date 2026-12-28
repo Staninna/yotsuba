@@ -1,5 +1,6 @@
 package dev.stan.yotsuba.ui.viewer
 
+import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -11,19 +12,26 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.MediaItem as ExoMediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import dev.stan.yotsuba.data.media.VideoCache
 
 /**
  * The audio half of a sound post: a second player looping [soundUrl] on its own. Null
  * [soundUrl] composes nothing. Used alone by an image page; a video page keeps the
- * returned player and slaves it to the visual with [followVisual].
+ * returned player and slaves it to the visual with [followVisual]. Reads through the videos'
+ * cache, so a sound is fetched once.
  */
+@OptIn(UnstableApi::class)
 @Composable
 fun rememberSoundPlayer(soundUrl: String?): ExoPlayer? {
     val context = LocalContext.current
     val player = remember(soundUrl) {
         soundUrl?.let {
-            ExoPlayer.Builder(context).build().apply {
+            ExoPlayer.Builder(context)
+                .setMediaSourceFactory(DefaultMediaSourceFactory(VideoCache.playbackFactory(context)))
+                .build().apply {
                 setMediaItem(ExoMediaItem.fromUri(it))
                 repeatMode = Player.REPEAT_MODE_ONE
                 prepare()

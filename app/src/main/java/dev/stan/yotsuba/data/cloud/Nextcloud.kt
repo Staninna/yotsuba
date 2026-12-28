@@ -191,8 +191,9 @@ class NextcloudFolder(http: OkHttpClient, private val account: NextcloudAccount)
     }
 
     private suspend fun makeFolder(url: HttpUrl) = send(request(url).method("MKCOL", null)) {
-        // 405: it exists.
-        if (!it.isSuccessful && it.code != 405) throw HttpException(it.code)
+        // 405: it exists. Any other answer, 200 too, is not from a Nextcloud: a login page in
+        // front of it would say 200 to every delete as well.
+        if (it.code != 201 && it.code != 405) throw HttpException(it.code)
     }
 
     override suspend fun put(path: String, size: Long, write: (OutputStream) -> Unit) {

@@ -2,18 +2,23 @@
 
 Open work first; everything finished lives under `# Done` at the bottom.
 
+## 3.2
+
+- [ ] Posting: replies and new threads, with the captcha. No 4chan Pass, the owner has none. Own posts
+  land in `claimed_posts`, so they read "You" without marking them
+- [ ] A thread that opens like a page: the first post as a large header, softer cards, and a button
+  for what is new
+
+## Later
+
+- [ ] Playback speed and frame stepping for video
+- [ ] Albums in the vault, carried by the sync
+- [ ] Search old threads in the archives
+- [ ] Saved searches that watch a board for new threads
+
 ## Ideas
 
-- [ ] Posting: replies and new threads, the slider captcha, 4chan Pass. Own posts land in
-  `claimed_posts`, so they read "You" without marking them
 - [ ] Tablet and foldable layout with two panes: catalog beside thread, thread beside viewer
-- [ ] Keep files only on Nextcloud to free space on the phone. The `media` table already records phone
-  and server apart, and the grid already shows a file that is not on the phone. Missing: a way to
-  let go of the local copy, and streaming from the server
-- [ ] Playback speed and frame stepping for video
-- [ ] A sound post's audio does not go through `VideoCache`, so it is fetched again on every open
-- [ ] A restore with only the recovery code brings back files that were still in the trash. The server
-  does not know they were deleted
 
 ## Testing
 
@@ -31,6 +36,17 @@ Open work first; everything finished lives under `# Done` at the bottom.
 
 The list for 2.x, with everything finished and dropped up to 2.4.0, is in
 [docs/todo-2.x.md](docs/todo-2.x.md).
+
+## 3.1, 2026-12-28
+
+- [x] Files that live only on Nextcloud, with four modes and a choice per file. Decisions in
+  [ADR-0005](docs/adr/0005-files-that-live-only-on-nextcloud.md)
+- [x] The server knows what is in the trash, so a restore with only the recovery code leaves it there
+- [x] A sound post's audio goes through `VideoCache`
+- [x] A swipe near the edge of the viewer goes back instead of opening the replies
+- [x] More expressive screens: board shapes, favourite tiles, large titles, button groups, a floating
+  bar for selections
+- [x] Dropped: streaming from the server. Whole files are small enough
 
 ## 3.0, 2026-12-27
 

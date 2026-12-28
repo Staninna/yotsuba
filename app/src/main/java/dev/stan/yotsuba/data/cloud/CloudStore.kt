@@ -23,12 +23,26 @@ data class CloudRecord(
     val stateId: String? = null,
     val stateHash: String? = null,
     val stateAt: Long = 0,
+    /** Which files that upload called trashed or kept; null when there were none. */
+    val marksHash: String? = null,
+    /**
+     * When the newest library this phone wrote or read was written. An older one is on a server
+     * the phone was away from, and cannot know what was deleted since.
+     */
+    val libraryAt: Long = 0,
+    /** A newer library was just taken over from the server, and the list of files not compared since. */
+    val restored: Boolean = false,
+    /** What the server says about files of which this phone has no row, as they would not open. */
+    val unread: Map<String, FileMark> = emptyMap(),
     /** When the phone's list was last compared with the server's; 0 asks for it now. */
     val auditedAt: Long = 0,
     val syncedAt: Long = 0,
     val error: CloudError? = null,
 ) {
     val ready: Boolean get() = account != null && code != null
+
+    /** Until the code is written down only this phone can open what is on the server, so nothing may leave it. */
+    val filesMayLeave: Boolean get() = ready && codeSaved
 }
 
 /**

@@ -1,29 +1,30 @@
 package dev.stan.yotsuba.ui.settings
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.FilterAlt
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -31,7 +32,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,7 +42,12 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -56,14 +62,19 @@ import dev.stan.yotsuba.domain.model.removeFilter
 import dev.stan.yotsuba.domain.model.setFilterEnabled
 import dev.stan.yotsuba.domain.model.upsertFilter
 import dev.stan.yotsuba.ui.LocalNav
-import dev.stan.yotsuba.ui.components.BackButton
+import dev.stan.yotsuba.ui.components.Button
+import dev.stan.yotsuba.ui.components.LargeBar
 import dev.stan.yotsuba.ui.components.LocalApp
 import dev.stan.yotsuba.ui.components.Message
+import dev.stan.yotsuba.ui.components.RowGap
 import dev.stan.yotsuba.ui.components.Sheet
 import dev.stan.yotsuba.ui.components.SheetTitle
 import dev.stan.yotsuba.ui.components.SwipeToDelete
 import dev.stan.yotsuba.ui.components.SwitchRow
+import dev.stan.yotsuba.ui.components.Toggle
 import dev.stan.yotsuba.ui.components.offerUndo
+import dev.stan.yotsuba.ui.components.plus
+import dev.stan.yotsuba.ui.components.rowShape
 import java.util.UUID
 import kotlinx.coroutines.launch
 
@@ -85,9 +96,11 @@ fun FiltersScreen() {
     val undo = stringResource(R.string.undo)
     var draft by rememberSaveable(stateSaver = FilterSaver) { mutableStateOf(null) }
 
+    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
+        Modifier.nestedScroll(scroll.nestedScrollConnection),
         snackbarHost = { SnackbarHost(snackbar) },
-        topBar = { TopAppBar({ Text(stringResource(R.string.filters)) }, navigationIcon = { BackButton(nav::back) }) },
+        topBar = { LargeBar(stringResource(R.string.filters), scroll, nav::back) },
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 text = { Text(stringResource(R.string.add_filter)) },
@@ -105,18 +118,20 @@ fun FiltersScreen() {
         LazyColumn(
             Modifier.fillMaxSize(),
             // Clear of the button.
-            contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 88.dp),
+            contentPadding = padding.plus(horizontal = 16.dp, bottom = 88.dp),
+            verticalArrangement = Arrangement.spacedBy(RowGap),
         ) {
-            items(filters, key = { it.id }) { filter ->
+            itemsIndexed(filters, key = { _, it -> it.id }) { index, filter ->
+                val touch = remember { MutableInteractionSource() }
                 SwipeToDelete(
                     onDelete = {
                         val at = filters.indexOf(filter)
                         app.change { it.removeFilter(filter.id) }
                         scope.launch { snackbar.offerUndo(deleted, undo) { app.change { it.insertFilter(at, filter) } } }
                     },
-                    modifier = Modifier.animateItem(),
+                    modifier = Modifier.animateItem().clip(rowShape(touch, index, filters.size)),
                 ) {
-                    FilterRow(filter, onClick = { draft = filter }, onEnable = { on -> app.change { it.setFilterEnabled(filter.id, on) } })
+                    FilterRow(filter, touch, onClick = { draft = filter }, onEnable = { on -> app.change { it.setFilterEnabled(filter.id, on) } })
                 }
             }
         }
@@ -133,14 +148,15 @@ fun FiltersScreen() {
 }
 
 @Composable
-private fun FilterRow(filter: Filter, onClick: () -> Unit, onEnable: (Boolean) -> Unit) = ListItem(
+private fun FilterRow(filter: Filter, touch: MutableInteractionSource, onClick: () -> Unit, onEnable: (Boolean) -> Unit) = ListItem(
     headlineContent = { Text(filter.pattern, fontFamily = if (filter.isRegex) FontFamily.Monospace else null) },
     supportingContent = {
         val where = filter.boards.joinToString(" ") { "/$it/" }
         Text(listOf(stringResource(filter.field.label), stringResource(filter.action.label), where).filter { it.isNotEmpty() }.joinToString(" · "))
     },
     trailingContent = { Switch(filter.enabled, onCheckedChange = onEnable) },
-    modifier = Modifier.clickable(onClick = onClick),
+    colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    modifier = Modifier.clickable(touch, LocalIndication.current, onClick = onClick),
 )
 
 @Composable
@@ -163,8 +179,8 @@ private fun ColumnScope.FilterEditor(filter: Filter, isNew: Boolean, onChange: (
             modifier = Modifier.fillMaxWidth(),
         )
         SwitchRow(stringResource(R.string.filter_regex), filter.isRegex, { onChange(filter.copy(isRegex = it)) })
-        Chips(R.string.filter_field, FilterField.entries, filter.field, { it.label }) { onChange(filter.copy(field = it)) }
-        Chips(R.string.filter_action, FilterAction.entries, filter.action, { it.label }) { onChange(filter.copy(action = it)) }
+        Choice(R.string.filter_field, FilterField.entries, filter.field, { it.label }) { onChange(filter.copy(field = it)) }
+        Choice(R.string.filter_action, FilterAction.entries, filter.action, { it.label }) { onChange(filter.copy(action = it)) }
         OutlinedTextField(
             value = boards,
             onValueChange = { boards = it; onChange(filter.copy(boards = boardCodes(it))) },
@@ -192,11 +208,11 @@ private fun ColumnScope.FilterEditor(filter: Filter, isNew: Boolean, onChange: (
 }
 
 @Composable
-private fun <T> Chips(@StringRes title: Int, options: List<T>, selected: T, label: (T) -> Int, onSelect: (T) -> Unit) = Column {
+private fun <T> Choice(@StringRes title: Int, options: List<T>, selected: T, label: (T) -> Int, onSelect: (T) -> Unit) = Column {
     Text(stringResource(title), style = MaterialTheme.typography.labelLarge)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(Modifier.selectableGroup(), Arrangement.spacedBy(8.dp)) {
         options.forEach { option ->
-            FilterChip(option == selected, onClick = { onSelect(option) }, label = { Text(stringResource(label(option))) })
+            Toggle(stringResource(label(option)), option == selected, { onSelect(option) }, Modifier.semantics { role = Role.RadioButton })
         }
     }
 }

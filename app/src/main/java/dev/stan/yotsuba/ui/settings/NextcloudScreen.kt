@@ -25,7 +25,6 @@ import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Sync
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -40,7 +39,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -51,8 +50,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
@@ -67,11 +68,13 @@ import dev.stan.yotsuba.R
 import dev.stan.yotsuba.data.cloud.CloudError
 import dev.stan.yotsuba.data.cloud.CloudRecord
 import dev.stan.yotsuba.data.cloud.NextcloudAccount
+import dev.stan.yotsuba.domain.model.KeepOnPhone
 import dev.stan.yotsuba.ui.LocalNav
-import dev.stan.yotsuba.ui.components.BackButton
+import dev.stan.yotsuba.ui.components.Button
 import dev.stan.yotsuba.ui.components.ConfirmDialog
 import dev.stan.yotsuba.ui.components.Group
 import dev.stan.yotsuba.ui.components.GroupRow
+import dev.stan.yotsuba.ui.components.LargeBar
 import dev.stan.yotsuba.ui.components.LocalApp
 import dev.stan.yotsuba.ui.components.SwitchRow
 import dev.stan.yotsuba.ui.components.cloudStatus
@@ -93,9 +96,11 @@ fun NextcloudScreen() {
     LaunchedEffect(step) {
         if (step is LoginStep.NeedsPermission) ask.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
     }
+    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
+        Modifier.nestedScroll(scroll.nestedScrollConnection),
         snackbarHost = { SnackbarHost(snackbar) },
-        topBar = { TopAppBar({ Text(stringResource(R.string.nextcloud)) }, navigationIcon = { BackButton(nav::back) }) },
+        topBar = { LargeBar(stringResource(R.string.nextcloud), scroll, nav::back) },
     ) { padding ->
         val record = stored ?: return@Scaffold
         Column(
@@ -218,6 +223,7 @@ private fun Connected(
     val context = LocalContext.current
     val status = cloudStatus()
     val settings by app.settings.settings.collectAsStateWithLifecycle(null)
+    val files by app.vault.items.collectAsStateWithLifecycle()
     val blocked by model.blocked.collectAsStateWithLifecycle()
     var showCode by rememberSaveable { mutableStateOf(false) }
     var leaving by rememberSaveable { mutableStateOf(false) }
@@ -282,11 +288,28 @@ private fun Connected(
         GroupRow(stringResource(R.string.nextcloud_log_out), icon = Icons.AutoMirrored.Rounded.Logout, onClick = { leaving = true })
     }
     if (record.codeSaved && showCode) RecoveryCodeCard(code, snackbar, onSaved = null)
+    settings?.let { s ->
+        SpaceGroup(files.orEmpty(), s, app::change)
+        Paragraph(
+            stringResource(
+                when {
+                    s.keepOnPhone == KeepOnPhone.EVERYTHING -> R.string.space_about_everything
+                    record.codeSaved -> R.string.space_about
+                    else -> R.string.space_about_unsaved
+                },
+            ),
+        )
+    }
     Paragraph(stringResource(R.string.nextcloud_about))
     if (leaving) {
+        val away = files.orEmpty().count { it.onlyInCloud }
         ConfirmDialog(
             title = stringResource(R.string.nextcloud_log_out),
-            text = stringResource(R.string.nextcloud_log_out_text),
+            text = listOfNotNull(
+                if (record.codeSaved) null else stringResource(R.string.nextcloud_log_out_unsaved),
+                if (away > 0) pluralStringResource(R.plurals.nextcloud_log_out_away, away, away) else null,
+                stringResource(R.string.nextcloud_log_out_text),
+            ).joinToString("\n\n"),
             confirm = stringResource(R.string.nextcloud_log_out),
             onConfirm = model::logOut,
             onDismiss = { leaving = false },

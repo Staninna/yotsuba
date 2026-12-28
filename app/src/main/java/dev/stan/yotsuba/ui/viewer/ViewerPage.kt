@@ -1,6 +1,7 @@
 package dev.stan.yotsuba.ui.viewer
 
 import androidx.compose.runtime.Immutable
+import dev.stan.yotsuba.data.vault.SavedCopy
 import dev.stan.yotsuba.domain.model.SaveState
 import dev.stan.yotsuba.domain.model.SavedMedia
 import dev.stan.yotsuba.domain.model.ThreadPost
@@ -37,19 +38,26 @@ data class ViewerPage(
     val save: SaveState? = null,
     /** Set in the vault's own viewer, where the file is deleted rather than saved. */
     val vaultId: String? = null,
+    /** The file in the vault, whichever viewer shows it. */
+    val savedId: String? = null,
+    /** Only Nextcloud has the file, and that is where it has to come from. */
+    val inCloud: Boolean = false,
+    /** What the user said about keeping it here; only known in the vault's own viewer. */
+    val keep: Boolean? = null,
 ) {
-    /** What the picture or the player reads. */
-    val source: Any? get() = file ?: url
+    /** What the picture or the player reads; null when there is nothing to read yet. */
+    val source: Any? get() = file ?: url.takeIf { !inCloud }
 }
 
-fun ThreadPost.toPage(threadNo: Long, save: SaveState?, path: String?): ViewerPage? = presentMedia?.let { media ->
+/** [urlsGone] in a thread that is only here as a copy: 4chan has dropped its files by then. */
+fun ThreadPost.toPage(threadNo: Long, save: SaveState?, copy: SavedCopy?, urlsGone: Boolean): ViewerPage? = presentMedia?.let { media ->
     ViewerPage(
         id = media.fullUrl,
         sharedKey = media.thumbnailUrl,
         isVideo = media.isVideo,
-        file = path?.let(::File),
+        file = copy?.path?.let(::File),
         url = media.fullUrl,
-        thumbnail = media.thumbnailUrl,
+        thumbnail = copy?.preview?.let(::File) ?: media.thumbnailUrl,
         width = media.width,
         height = media.height,
         sizeBytes = media.sizeBytes,
@@ -60,6 +68,8 @@ fun ThreadPost.toPage(threadNo: Long, save: SaveState?, path: String?): ViewerPa
         postNo = no,
         soundUrl = media.soundUrl,
         save = save,
+        savedId = copy?.id,
+        inCloud = urlsGone && copy != null && copy.path == null,
     )
 }
 
@@ -81,6 +91,9 @@ fun SavedMedia.toPage(file: File, picture: Any?) = ViewerPage(
     postNo = postNo,
     soundUrl = soundUrl,
     vaultId = id,
+    savedId = id,
+    inCloud = onlyInCloud,
+    keep = keep,
 )
 
 /** The shared key of a vault tile. Its own, since the same file can be open in its thread too. */

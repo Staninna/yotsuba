@@ -7,8 +7,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,10 +25,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -64,6 +67,7 @@ import dev.stan.yotsuba.data.work.ImportWorker
 import dev.stan.yotsuba.domain.model.SaveState
 import dev.stan.yotsuba.domain.model.SavedMedia
 import dev.stan.yotsuba.ui.LocalNav
+import dev.stan.yotsuba.ui.components.Button
 import dev.stan.yotsuba.ui.components.LocalApp
 import dev.stan.yotsuba.ui.components.SaveMark
 import dev.stan.yotsuba.ui.components.Thumbnail
@@ -94,8 +98,9 @@ fun MediaTile(media: SavedMedia, picture: Any?, selected: Boolean?, onClick: () 
             if (media.isVideo) VideoMarks(media.durationMs, media.hasSound)
             when {
                 media.onPhone -> {}
-                media.uploadedAt != null -> Icon(
-                    Icons.Rounded.CloudDownload, stringResource(R.string.not_on_phone),
+                media.onlyInCloud -> Icon(
+                    if (media.away) Icons.Rounded.Cloud else Icons.Rounded.CloudDownload,
+                    stringResource(if (media.away) R.string.on_nextcloud else R.string.not_on_phone),
                     tint = Color.White,
                     modifier = Modifier.align(Alignment.TopEnd).padding(4.dp)
                         .background(Color.Black.copy(alpha = 0.6f), CircleShape).padding(3.dp).size(14.dp),
@@ -138,12 +143,12 @@ fun StatusLine(text: String, icon: ImageVector, urgent: Boolean, onClick: () -> 
 }
 
 @Composable
-fun KeptThreadRow(title: String, details: String, files: Int, onClick: () -> Unit, onFiles: () -> Unit) =
-    Surface(color = MaterialTheme.colorScheme.surface) {
+fun KeptThreadRow(touch: MutableInteractionSource, title: String, details: String, files: Int, onClick: () -> Unit, onFiles: () -> Unit) =
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.fillMaxWidth().combinedClickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth().clickable(touch, LocalIndication.current, onClick = onClick).padding(16.dp),
         ) {
             Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
                 Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)

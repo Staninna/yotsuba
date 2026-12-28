@@ -83,7 +83,9 @@
     <string name="add_favourite">Add to favourites</string>
     <string name="remove_favourite">Remove from favourites</string>
     <string name="favourite_removed">/%1$s/ is no longer a favourite</string>
-    <string name="reorder">Drag to reorder</string>
+    <string name="hold_to_move">Hold to move</string>
+    <string name="move_forward">Move forward</string>
+    <string name="move_back">Move back</string>
     <string name="choose_boards">Choose which boards to show</string>
     <string name="hide_nsfw_boards">Hide all NSFW boards</string>
     <string name="nsfw">NSFW</string>
@@ -198,7 +200,20 @@
     <string name="moved_to_trash">Moved to the trash</string>
     <string name="load_size">Load (%1$s)</string>
     <string name="not_on_phone">This file is not on the phone</string>
+    <string name="on_nextcloud">On Nextcloud</string>
+    <string name="on_this_phone">On this phone</string>
+    <string name="keep_here">Keep on this phone</string>
+    <plurals name="staying_on_phone">
+        <item quantity="one">%d file always stays on this phone</item>
+        <item quantity="other">%d files always stay on this phone</item>
+    </plurals>
+    <string name="remove_from_phone">Remove from this phone</string>
+    <plurals name="leaving_phone">
+        <item quantity="one">%d file leaves this phone and stays on Nextcloud</item>
+        <item quantity="other">%d files leave this phone and stay on Nextcloud</item>
+    </plurals>
     <string name="file_not_available">Couldn\'t get the file</string>
+    <string name="picture_failed">This picture can\'t be loaded</string>
     <string name="video_failed">This video can\'t be played</string>
     <string name="has_sound">Has sound</string>
     <string name="no_sound">No sound</string>
@@ -216,7 +231,7 @@
 
     <!-- Watching -->
     <string name="history">History</string>
-    <string name="checking">Checking %1$d of %2$d boards</string>
+    <string name="checking">Checking boards, %1$d of %2$d done</string>
     <string name="pin">Pin to the top</string>
     <string name="unpin">Unpin</string>
     <string name="pinned">Pinned</string>
@@ -316,6 +331,29 @@
     <string name="nextcloud_account">%1$s on %2$s</string>
     <string name="nextcloud_log_out">Log out</string>
     <string name="nextcloud_log_out_text">Uploading stops. Everything on this phone stays, and so does the copy on the server. You need your recovery code to use that copy again.</string>
+    <string name="nextcloud_log_out_unsaved">You haven\'t saved your recovery code yet. Yotsuba forgets it when you log out, and nobody can open the copy on the server after that.</string>
+    <plurals name="nextcloud_log_out_away">
+        <item quantity="one">%d file is only on Nextcloud. It won\'t open on this phone until you log in again.</item>
+        <item quantity="other">%d files are only on Nextcloud. They won\'t open on this phone until you log in again.</item>
+    </plurals>
+    <string name="space">Space on this phone</string>
+    <string name="space_used">%1$s of %2$s</string>
+    <plurals name="space_files">
+        <item quantity="one">%1$d of %2$d file is here</item>
+        <item quantity="other">%1$d of %2$d files are here</item>
+    </plurals>
+    <string name="space_keep">Keep on this phone</string>
+    <string name="space_everything">Everything</string>
+    <string name="space_recent">What you used lately</string>
+    <string name="space_limit">Up to a limit</string>
+    <string name="space_little">As little as possible</string>
+    <string name="space_days">Saved or opened in the last</string>
+    <string name="space_size">Limit</string>
+    <string name="space_pictures">Pictures always stay</string>
+    <string name="space_pictures_summary">Only videos leave the phone</string>
+    <string name="space_about_everything">Every file stays on this phone, with a copy on Nextcloud.</string>
+    <string name="space_about">A file leaves after Yotsuba has seen its copy on Nextcloud. A small preview stays, and the file comes back when you open it.</string>
+    <string name="space_about_unsaved">Every file stays on this phone until you have saved your recovery code. It is the only way back to files that are on Nextcloud alone.</string>
     <string name="allow_access">Allow access</string>
     <string name="nextcloud_mobile_data">Sync on mobile data</string>
     <string name="nextcloud_mobile_data_summary">Off, it waits for Wi-Fi.</string>
@@ -329,6 +367,7 @@
     <string name="sync_comparing">Comparing with Nextcloud</string>
     <string name="sync_uploading">Uploading to Nextcloud</string>
     <string name="sync_downloading">Downloading from Nextcloud</string>
+    <string name="sync_making_room">Making room on this phone</string>
     <string name="cloud_error_signed_out">Nextcloud no longer accepts this login. Log in again.</string>
     <string name="cloud_error_full">Your Nextcloud is full</string>
     <string name="cloud_error_offline">Can\'t reach Nextcloud</string>
@@ -414,6 +453,9 @@
     <string name="inline_images_summary">A tap shows the whole picture in place. Videos and gifs still open full screen.</string>
     <string name="hold_to_save">Hold to save</string>
     <string name="hold_to_save_summary">Hold a picture in a thread, or the open file, to send it to the vault</string>
+    <string name="swipe_left">Swipe left on an open file</string>
+    <string name="swipe_left_replies">Opens the replies</string>
+    <string name="swipe_left_back">Goes back</string>
     <string name="keep_screen_on">Keep the screen on during videos</string>
     <string name="double_tap_seek">Double-tap to skip</string>
     <string name="double_tap_seek_summary">On the left or right edge of a video</string>

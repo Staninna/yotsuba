@@ -31,10 +31,14 @@ import kotlinx.serialization.Serializable
     val kind: MediaKind? = null,
     val board: String? = null,
     val thread: String? = null,
+    val onPhone: Boolean = false,
     val query: String? = null,
     val shuffle: Int? = null,
 ) {
-    val filter: VaultFilter get() = VaultFilter(kind, board, thread)
+    constructor(id: String, filter: VaultFilter, query: String?, shuffle: Int? = null) :
+        this(id, filter.kind, filter.board, filter.thread, filter.onPhone, query, shuffle)
+
+    val filter: VaultFilter get() = VaultFilter(kind, board, thread, onPhone)
 }
 
 @Serializable data object TrashRoute
@@ -84,11 +88,11 @@ class Nav(private val controller: NavHostController, private val catalog: Catalo
     fun thread(board: String, no: Long, post: Long? = null) = go(ThreadRoute(board, no, post))
     fun threadViewer(board: String, no: Long, post: Long) = go(ThreadViewerRoute(board, no, post))
     fun vaultViewer(id: String, filter: VaultFilter, query: String?) =
-        go(VaultViewerRoute(id, filter.kind, filter.board, filter.thread, query))
+        go(VaultViewerRoute(id, filter, query))
 
     /** Everything the grid shows, in no order at all. No file goes by the empty ID, so it starts at the first. */
     fun shuffle(filter: VaultFilter, query: String?) =
-        go(VaultViewerRoute("", filter.kind, filter.board, filter.thread, query, shuffle = Random.nextInt()))
+        go(VaultViewerRoute("", filter, query, shuffle = Random.nextInt()))
 
     fun trash() = go(TrashRoute)
     fun settings() = go(SettingsRoute)

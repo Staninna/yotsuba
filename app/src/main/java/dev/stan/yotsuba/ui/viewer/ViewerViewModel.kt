@@ -5,6 +5,8 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.stan.yotsuba.AppContainer
+import dev.stan.yotsuba.data.cloud.CloudError
+import dev.stan.yotsuba.data.cloud.toCloudError
 import dev.stan.yotsuba.data.media.Outgoing
 import dev.stan.yotsuba.domain.model.DataResult
 import dev.stan.yotsuba.domain.model.FilterAction
@@ -15,6 +17,7 @@ import dev.stan.yotsuba.domain.model.NetworkStatus
 import dev.stan.yotsuba.domain.model.SaveState
 import dev.stan.yotsuba.domain.model.SavedMedia
 import dev.stan.yotsuba.domain.model.Settings
+import dev.stan.yotsuba.domain.model.SwipeLeft
 import dev.stan.yotsuba.domain.model.ThreadDetails
 import dev.stan.yotsuba.domain.model.ThreadPost
 import dev.stan.yotsuba.domain.model.narrowed
@@ -64,10 +67,10 @@ class ThreadSource(private val app: AppContainer, private val route: ThreadViewe
             is DataResult.Success -> {
                 details = found.value
                 val posts = shown(found.value.posts)
-                combine(app.vault.states, app.vault.paths) { states, paths ->
+                combine(app.vault.states, app.vault.copies) { states, copies ->
                     Load.Ready(posts.mapNotNull { post ->
                         val url = post.presentMedia?.fullUrl
-                        post.toPage(route.no, states[url], paths[url])
+                        post.toPage(route.no, states[url], copies[url], urlsGone = found.value.offlineCopy)
                     })
                 }.collect { emit(it) }
             }
@@ -141,6 +144,7 @@ internal fun viewerSetup(settings: Settings, network: NetworkStatus) = ViewerSet
         doubleTapSeek = settings.doubleTapSeekEnabled,
         seekStepSeconds = settings.seekStep.seconds,
         holdToSave = settings.holdToSave,
+        swipeLeftIsBack = settings.swipeLeft == SwipeLeft.BACK,
     ),
     autoplay = when (settings.mediaAutoplay) {
         MediaAutoplay.ALWAYS -> true
@@ -152,20 +156,25 @@ internal fun viewerSetup(settings: Settings, network: NetworkStatus) = ViewerSet
     precache = precacheAllowance(settings, network),
 )
 
-data class ViewerState(val pages: List<ViewerPage>, val start: Int, val setup: ViewerSetup)
+data class ViewerState(
+    val pages: List<ViewerPage>,
+    val start: Int,
+    val setup: ViewerSetup,
+    /** There is a Nextcloud, so a file can leave this phone. */
+    val cloud: Boolean,
+)
 
 class ViewerViewModel(private val app: AppContainer, private val source: ViewerSource) : ViewModel() {
-    private val tries = MutableStateFlow(0)
     private val currentThread = MutableStateFlow(ViewerThread())
 
     /** The conversation around the page on screen. */
     val thread: StateFlow<ViewerThread> = currentThread
 
     val state: StateFlow<Load<ViewerState>> = combine(
-        source.pages, app.settings.settings, app.connectivity.status, tries,
-    ) { pages, settings, network, _ ->
+        source.pages, app.settings.settings, app.connectivity.status, app.cloud.record.map { it.filesMayLeave },
+    ) { pages, settings, network, cloud ->
         when (pages) {
-            is Load.Ready -> Load.Ready(ViewerState(pages.value, source.startIn(pages.value), viewerSetup(settings, network)))
+            is Load.Ready -> Load.Ready(ViewerState(pages.value, source.startIn(pages.value), viewerSetup(settings, network), cloud))
             is Load.Failed -> pages
             Load.Loading -> Load.Loading
         }
@@ -174,6 +183,21 @@ class ViewerViewModel(private val app: AppContainer, private val source: ViewerS
 
     fun onPage(page: ViewerPage) {
         viewModelScope.launch { currentThread.value = source.threadOf(page) }
+        page.savedId?.let { app.scope.launch { app.vault.opened(it) } }
+    }
+
+    /** Fetches a file from Nextcloud into the vault, which puts it on the page. Null when that worked. */
+    suspend fun bring(page: ViewerPage): CloudError? = try {
+        page.savedId?.let { app.sync.bring(it) }
+        null
+    } catch (e: IOException) {
+        Log.w("Viewer", "Could not fetch the file from Nextcloud", e)
+        e.toCloudError()
+    }
+
+    /** Whether the file stays on this phone or leaves it; null follows the settings. */
+    fun setKeep(page: ViewerPage, keep: Boolean?) {
+        app.scope.launch { page.vaultId?.let { app.vault.setKeep(listOf(it), keep) } }
     }
 
     /** Saves the file, or tries again after it failed. False when it is already kept or on its way. */
@@ -199,12 +223,15 @@ class ViewerViewModel(private val app: AppContainer, private val source: ViewerS
 
     suspend fun toGallery(page: ViewerPage): Boolean = withFile(page) { app.export.toGallery(listOf(it)) } != null
 
-    /** The vault's copy when there is one, else one fetched for the occasion. */
+    /** The vault's copy when there is one, from Nextcloud if need be, else one fetched for the occasion. */
     private suspend fun <T> withFile(page: ViewerPage, use: suspend (Outgoing) -> T): T? = withContext(Dispatchers.IO) {
-        val fetched = if (page.file == null) File.createTempFile("out", null, app.context.cacheDir) else null
+        val saved = page.savedId?.takeIf { page.inCloud }
+        val fetched = if (page.file == null && saved == null) File.createTempFile("out", null, app.context.cacheDir) else null
         try {
+            if (saved != null) app.sync.bring(saved)
             if (fetched != null) app.media.copy(page.url ?: return@withContext null, fetched)
-            use(Outgoing(page.file ?: fetched ?: return@withContext null, page.name, page.ext))
+            val file = page.file ?: fetched ?: app.vault.files.media(saved.orEmpty(), page.ext)
+            use(Outgoing(file, page.name, page.ext))
         } catch (e: IOException) {
             Log.w("Viewer", "Could not hand out the file", e)
             null

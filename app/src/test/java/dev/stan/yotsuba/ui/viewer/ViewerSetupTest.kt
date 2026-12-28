@@ -6,6 +6,7 @@ import dev.stan.yotsuba.domain.model.NetworkStatus.Metered
 import dev.stan.yotsuba.domain.model.NetworkStatus.Offline
 import dev.stan.yotsuba.domain.model.NetworkStatus.Unmetered
 import dev.stan.yotsuba.domain.model.Settings
+import dev.stan.yotsuba.domain.model.SwipeLeft
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -35,6 +36,11 @@ class ViewerSetupTest {
         assertEquals(listOf(true, true), plays(MediaAutoplay.ALWAYS))
         assertEquals(listOf(true, false), plays(MediaAutoplay.UNMETERED_ONLY))
         assertEquals(listOf(false, false), plays(MediaAutoplay.NEVER))
+    }
+
+    @Test fun `a swipe to the left opens the replies unless it is set to go back`() {
+        assertEquals(false, viewerSetup(Settings(), Unmetered).behaviour.swipeLeftIsBack)
+        assertEquals(true, viewerSetup(Settings(swipeLeft = SwipeLeft.BACK), Unmetered).behaviour.swipeLeftIsBack)
     }
 
     @Test fun `data saver holds full files back on mobile data only`() {

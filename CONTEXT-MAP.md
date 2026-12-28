@@ -10,7 +10,7 @@ The packages are layered (`domain`, `data`, `ui`), so most subjects cut across t
 | **Watching** | `data/Library`, `ui/watching`, `data/work/RefreshWorker` | Watched threads, history, hidden threads, claimed posts, the background refresh and its notification |
 | **Viewer** | `ui/viewer`, `data/media` | One file full screen, for threads and the vault alike |
 | **Vault** | `data/vault`, `ui/vault` | Kept files and kept threads, search, the trash, and the import of 2.x's folder |
-| **Nextcloud** | `data/cloud`, `ui/settings/NextcloudScreen` | Login, encryption, and the sync |
+| **Nextcloud** | `data/cloud`, `domain/model/PhoneStorage`, `ui/settings/NextcloudScreen` | Login, encryption, the sync, and which files stay on the phone |
 | **Lock** | `data/lock`, `ui/LockScreen` | The phone's own unlock in front of the app |
 
 Why things are the way they are: [`docs/adr/`](docs/adr/).
@@ -20,6 +20,10 @@ Why things are the way they are: [`docs/adr/`](docs/adr/).
 - **Board**: a `/x/` section. **Catalog**: its threads. **Thread**: an opening post plus replies.
 - **File**: something the user kept, a row in `media`. It may be on the phone, on the server, on
   both, or on neither while it waits to be fetched.
+- **Away**: a file that left the phone on purpose. Nextcloud has it, its preview is here, and opening
+  it brings it back. A file that is missing without being away is waiting for its download.
+- **Mark**: what the server hears about one file besides its contents: that it is in the trash, or
+  told to stay on the phone or to leave it.
 - **Kept thread**: the text of a whole thread in `threads`, kept because it is watched or something
   was saved from it. Its files are separate.
 - **Read mark**: the highest post number that has been on screen. The scroll position is where the

@@ -23,6 +23,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import dev.stan.yotsuba.data.media.VideoCache
+import java.io.File
 import kotlinx.coroutines.delay
 
 /** How often the seek bar re-reads the position while it is visible and moving. */
@@ -103,7 +104,7 @@ internal fun rememberVideoPlayback(
     val playback = remember(player, sound) {
         VideoPlayback(player, sound, if (page.width > 0 && page.height > 0) page.width.toFloat() / page.height else 16f / 9f)
     }
-    val uri = page.file?.toURI()?.toString() ?: page.url
+    val uri = page.source?.let { if (it is File) it.toURI().toString() else it.toString() }
     LaunchedEffect(player, uri) {
         if (uri == null) return@LaunchedEffect
         playback.failed = false

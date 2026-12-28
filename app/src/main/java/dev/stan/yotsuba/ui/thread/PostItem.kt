@@ -275,7 +275,7 @@ private const val FULL_PICTURE_BYTES = 8L * 1024 * 1024
 private fun PostPicture(post: ThreadPost, media: MediaItem, ui: PostUiState, display: PostDisplay, actions: PostActions) {
     val spoilered = media.spoiler && !display.revealAll && !ui.imageSpoilerRevealed
     val cheap = display.fullPictures && media.sizeBytes <= FULL_PICTURE_BYTES
-    val whole = !media.isAnimated && !spoilered && (cheap || ui.savedPath != null || ui.imageExpanded)
+    val whole = !media.isAnimated && !spoilered && (cheap || ui.copy?.path != null || ui.imageExpanded)
     val height = when {
         ui.imageExpanded -> EXPANDED_HEIGHT
         whole -> MAX_HEIGHT
@@ -303,10 +303,11 @@ private fun PostPicture(post: ThreadPost, media: MediaItem, ui: PostUiState, dis
                     },
                 ),
         ) {
-            Thumbnail(media.thumbnailUrl, description, Modifier.fillMaxSize(), spoilered, ContentScale.Fit)
+            // The preview of a file that is on Nextcloud outlives 4chan's thumbnail.
+            Thumbnail(ui.copy?.preview?.let(::File) ?: media.thumbnailUrl, description, Modifier.fillMaxSize(), spoilered, ContentScale.Fit)
             if (whole) {
                 AsyncImage(
-                    model = remember(ui.savedPath, media.fullUrl) { ui.savedPath?.let(::File) ?: media.fullUrl },
+                    model = remember(ui.copy?.path, media.fullUrl) { ui.copy?.path?.let(::File) ?: media.fullUrl },
                     contentDescription = null,
                     contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize(),

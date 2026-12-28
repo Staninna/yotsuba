@@ -41,6 +41,8 @@ Periods and commas instead of em dashes, everywhere: comments, commits, changelo
   them back.
 - **A `media` row is its own queue.** `onPhone` and `uploadedAt` say what is still to do, so work
   survives the process. State goes in those columns, never only in memory.
+- **A file leaves the phone only after a fresh listing shows its whole object on the server.** The
+  row is then `away` and its preview stays. ADR-0005 has the rules.
 - **The class names in `domain/model/PostAnnotations.kt` are written into saved threads.** Renaming
   or moving one makes those unreadable. `StoredThreadTest` holds a 2.4.0 file.
 - **Backup-ready:** Seedvault carries the database, settings, login and key. The files in

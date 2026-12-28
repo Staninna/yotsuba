@@ -30,8 +30,9 @@ talks to Nextcloud itself over WebDAV, with an app password from the browser log
 - Deleting puts a file in the trash for a week. Only then does it go, here and on the server, where
   it passes through Nextcloud's own trash: one more place to find it, should a bug delete too much.
   Superseded texts and settings skip that trash.
-- A key the phone has is kept until the user logs out, also when the server looks empty. It may be
-  the wrong server, and the vault on the right one still needs that key.
+- A key the phone has is kept when the server looks empty. It may be the wrong server, and the vault
+  on the right one still needs that key. It goes when the user logs out, or logs in to a server with
+  another vault, whose code then takes its place.
 - The newest library on the server wins over a phone that did not write it. That is a new phone, or
   one restored from a backup older than its last sync.
 

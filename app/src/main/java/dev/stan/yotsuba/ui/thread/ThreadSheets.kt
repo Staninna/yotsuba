@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -37,15 +38,13 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PersonOff
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalBottomSheetProperties
@@ -65,6 +64,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.stan.yotsuba.R
@@ -74,6 +75,8 @@ import dev.stan.yotsuba.domain.model.NetworkError
 import dev.stan.yotsuba.domain.model.ThreadPost
 import dev.stan.yotsuba.domain.text.TimeFormat
 import dev.stan.yotsuba.domain.text.Urls
+import dev.stan.yotsuba.ui.components.FilledTonalButton
+import dev.stan.yotsuba.ui.components.IconButton
 import dev.stan.yotsuba.ui.components.LocalApp
 import dev.stan.yotsuba.ui.components.MediaLabel
 import dev.stan.yotsuba.ui.components.Message
@@ -83,7 +86,9 @@ import dev.stan.yotsuba.ui.components.Sheet
 import dev.stan.yotsuba.ui.components.SheetRow
 import dev.stan.yotsuba.ui.components.SheetTitle
 import dev.stan.yotsuba.ui.components.Thumbnail
+import dev.stan.yotsuba.ui.components.Toggle
 import dev.stan.yotsuba.ui.components.VideoMarks
+import dev.stan.yotsuba.ui.components.connectedShapes
 import dev.stan.yotsuba.ui.components.errorText
 
 /** What can be done with one post. */
@@ -351,9 +356,15 @@ fun GallerySheet(
             }
         }
         SearchField(query, { query = it }, stringResource(R.string.search_filenames), Modifier.fillMaxWidth())
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            GalleryFilter.entries.forEach { option ->
-                FilterChip(option == filter, onClick = { filter = option }, label = { Text(stringResource(option.label)) })
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()).selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+        ) {
+            GalleryFilter.entries.forEachIndexed { index, option ->
+                Toggle(
+                    stringResource(option.label), option == filter, { filter = option }, Modifier.semantics { role = Role.RadioButton },
+                    shapes = connectedShapes(index, GalleryFilter.entries.size),
+                )
             }
         }
         when {
@@ -371,8 +382,8 @@ fun GallerySheet(
                     }
                 }
             }
-            query.isNotBlank() -> NoMatches(query.trim(), Modifier.height(240.dp))
-            else -> Message(Icons.Rounded.Image, stringResource(R.string.no_files), Modifier.height(240.dp))
+            query.isNotBlank() -> NoMatches(query.trim(), Modifier.height(320.dp))
+            else -> Message(Icons.Rounded.Image, stringResource(R.string.no_files), Modifier.height(320.dp))
         }
     }
 }

@@ -77,7 +77,7 @@ class Phone(val web: FakeWeb = FakeWeb(), server: MemoryServer = MemoryServer())
     val library = Library(db.library(), imageboard, archive, vault, settings.settings, clock = { now })
     val import = LegacyImport(db.media(), db.cloud(), files, archive)
     val cloud = CloudStore(scope.testPreferences(dir, "cloud"))
-    val sync = CloudSync(db, files, archive, settings, cloud, folderFor = { server }, clock = { now })
+    val sync = CloudSync(db, vault, archive, settings, cloud, folderFor = { server }, scope = scope, clock = { now })
 
     suspend fun read(board: String, no: Long): ThreadDetails =
         (imageboard.thread(board, no, fresh = true) as DataResult.Success).value
@@ -116,6 +116,9 @@ class MemoryServer : RemoteFolder {
     /** Everything ever written, to prove that nothing is written twice. */
     val written = java.util.concurrent.CopyOnWriteArrayList<String>()
 
+    /** Every object fetched since a test last cleared this. */
+    val read = java.util.concurrent.CopyOnWriteArrayList<String>()
+
     @Volatile var refuse: (path: String) -> Exception? = { null }
 
     override suspend fun prepare() = check("")
@@ -130,6 +133,7 @@ class MemoryServer : RemoteFolder {
 
     override suspend fun <T> get(path: String, read: (InputStream) -> T): T {
         check(path)
+        this.read += path
         return read(ByteArrayInputStream(objects[path] ?: throw HttpException(404)))
     }
 

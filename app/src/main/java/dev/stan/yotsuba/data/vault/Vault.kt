@@ -33,6 +33,15 @@ import kotlinx.coroutines.withContext
 /** Why a file could not be fetched; stored by name. */
 enum class SaveError { GONE, NO_SPACE, FAILED }
 
+/** A kept file as a thread sees it. */
+data class SavedCopy(
+    val id: String,
+    /** Null when only Nextcloud has it. */
+    val path: String?,
+    /** A small picture of a file that is not here. */
+    val preview: String?,
+)
+
 /**
  * The files the user kept. Saving only writes a row and returns; [fetchPending] works through
  * those rows one file at a time, here or in a background job after the process died.
@@ -70,10 +79,15 @@ class Vault(
         }
     }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
-    /** Where the kept files are on this phone, by the URL they came from. */
-    val paths: StateFlow<Map<String, String>> = items.map { items ->
-        items.orEmpty().filter { it.onPhone && it.sourceUrl != null }
-            .associate { it.sourceUrl.orEmpty() to files.media(it.id, it.ext).path }
+    /** What there is of the kept files, by the URL they came from. */
+    val copies: StateFlow<Map<String, SavedCopy>> = items.map { items ->
+        buildMap {
+            items.orEmpty().forEach { m ->
+                val url = m.sourceUrl ?: return@forEach
+                if (m.onPhone) put(url, SavedCopy(m.id, file(m).path, preview = null))
+                else if (m.onlyInCloud) put(url, SavedCopy(m.id, path = null, preview = preview(m)?.path))
+            }
+        }
     }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     private fun SavedMedia.saveState(current: String?): SaveState = when {
@@ -85,11 +99,22 @@ class Vault(
 
     fun file(media: SavedMedia): File = files.media(media.id, media.ext)
 
-    /** What a tile shows: the picture itself, a video's first frame, or a thumbnail from the web. */
+    /** What a tile shows: the picture itself, a video's first frame, a preview, or a thumbnail from the web. */
     fun picture(media: SavedMedia): Any? = when {
-        !media.onPhone -> media.thumbnailUrl
+        !media.onPhone -> preview(media) ?: media.thumbnailUrl
         media.isVideo -> files.still(media.id)
         else -> file(media)
+    }
+
+    private fun preview(media: SavedMedia): File? = files.still(media.id).takeIf { it.length() > 0 }
+
+    /** Remembers that a file was looked at, which decides how long it stays on the phone. */
+    suspend fun opened(id: String) = dao.markUsed(id, clock(), since = clock() - USE_COUNTS_AGAIN)
+
+    /** Keeps the files on this phone, or with false on Nextcloud only. Null leaves them to the settings again. */
+    suspend fun setKeep(ids: List<String>, keep: Boolean?) = ids.chunked(SQL_ARGS).forEach {
+        if (keep == false) dao.forgetUse(it)
+        dao.setKeep(it, keep)
     }
 
     /** Takes a file that was already on the phone, whose bytes [write] provides. */
@@ -137,10 +162,12 @@ class Vault(
         fetchSoon()
     }
 
-    /** Takes a file out of the queue. One that is already here goes to the trash instead. */
+    /**
+     * Moves a file to the trash. One that is still waiting goes there too: the server may have
+     * it all the same, and a thread that saves by itself would put it in line again.
+     */
     suspend fun unsave(url: String) {
-        val row = dao.byUrl(url) ?: return
-        if (row.onPhone || row.uploadedAt != null) moveToTrash(listOf(row.id)) else dao.delete(row.id)
+        dao.byUrl(url)?.let { moveToTrash(listOf(it.id)) }
     }
 
     suspend fun retry(ids: List<String>) {
@@ -249,6 +276,7 @@ class Vault(
         /** SQLite takes at most 999 bound values in one statement on some builds. */
         const val SQL_ARGS = 500
         const val DAY_MILLIS = 86_400_000L
+        const val USE_COUNTS_AGAIN = 1_800_000L
     }
 }
 
@@ -284,4 +312,6 @@ fun MediaEntity.toDomain() = SavedMedia(
     uploadedAt = uploadedAt,
     trashedAt = trashedAt,
     error = error,
+    keep = keep,
+    away = away,
 )

@@ -2,9 +2,11 @@ package dev.stan.yotsuba.data.vault
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
 import android.media.MediaMetadataRetriever
 import android.util.Log
 import dev.stan.yotsuba.domain.model.isVideoExt
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.security.SecureRandom
@@ -23,17 +25,22 @@ class VaultFiles(private val root: File, private val probeVideo: (File, File) ->
 
     fun media(id: String, ext: String): File = File(media, id + ext.lowercase())
 
-    /** A video's first frame, what the grid shows. */
+    /**
+     * What the grid shows for a file it can't show itself: a video's first frame, or a small
+     * version of a picture that is on the server only. Empty when none could be made. The name
+     * is older than the pictures' own format; whoever reads one looks at the bytes.
+     */
     fun still(id: String): File = File(stills, "$id.jpg")
 
     /**
      * Runs [write] against a temporary file and moves the result into place, so a file under
-     * its final name is always complete. Returns what the file says about itself.
+     * its final name is always complete. The temporary one has a name of its own: the sync and
+     * the viewer may be fetching the same file. Returns what the file says about itself.
      */
     suspend fun store(id: String, ext: String, write: suspend (File) -> Unit): Probe {
         media.mkdirs()
         stills.mkdirs()
-        val tmp = File(media, "$id.$PART")
+        val tmp = File.createTempFile("$id-", ".$PART", media)
         try {
             write(tmp)
             if (tmp.length() == 0L) throw IOException("empty file")
@@ -50,9 +57,29 @@ class VaultFiles(private val root: File, private val probeVideo: (File, File) ->
         still(id).delete()
     }
 
-    /** Removes what a process that died halfway through [store] left behind before [before]. */
-    fun deleteUnfinished(before: Long) {
-        media.listFiles { file -> file.extension == PART && file.lastModified() < before }?.forEach { it.delete() }
+    /** A small picture of a file that is here, or null when nothing can make one. */
+    fun preview(id: String, ext: String): ByteArray? {
+        val still = still(id)
+        return if (still.length() > 0) still.readBytes() else if (isVideoExt(ext)) null else shrink(media(id, ext))
+    }
+
+    /** Keeps [picture] for the grid. Null is kept too, as an empty file: trying again is no use. */
+    fun storePreview(id: String, picture: ByteArray?) {
+        stills.mkdirs()
+        val tmp = File.createTempFile("$id-", ".$PART", stills)
+        tmp.writeBytes(picture ?: ByteArray(0))
+        if (!tmp.renameTo(still(id))) throw IOException("cannot keep the preview")
+    }
+
+    /** Deletes the file and leaves its preview. */
+    fun letGo(id: String, ext: String) {
+        if (!still(id).exists()) storePreview(id, preview(id, ext))
+        media(id, ext).delete()
+    }
+
+    /** Removes what a process that died halfway through storing left behind before [before]. */
+    fun deleteUnfinished(before: Long) = listOf(media, stills).forEach { folder ->
+        folder.listFiles { file -> file.extension == PART && file.lastModified() < before }?.forEach { it.delete() }
     }
 
     private fun imageBounds(file: File): Probe {
@@ -68,6 +95,29 @@ class VaultFiles(private val root: File, private val probeVideo: (File, File) ->
         /** 32 random hex digits: a name that says nothing and never repeats. */
         fun newId(): String = ByteArray(16).also(random::nextBytes).joinToString("") { "%02x".format(it) }
     }
+}
+
+private const val PREVIEW_EDGE = 384
+
+/**
+ * [picture] made small enough to keep one for every file there is. WebP, as a transparent
+ * picture would otherwise turn black.
+ */
+private fun shrink(picture: File): ByteArray? = try {
+    val small = ImageDecoder.decodeBitmap(ImageDecoder.createSource(picture)) { decoder, info, _ ->
+        val scale = PREVIEW_EDGE.toFloat() / maxOf(info.size.width, info.size.height)
+        if (scale < 1) {
+            decoder.setTargetSize((info.size.width * scale).toInt().coerceAtLeast(1), (info.size.height * scale).toInt().coerceAtLeast(1))
+        }
+        decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+    }
+    val bytes = ByteArrayOutputStream()
+    small.compress(Bitmap.CompressFormat.WEBP_LOSSY, 75, bytes)
+    small.recycle()
+    bytes.toByteArray()
+} catch (e: IOException) {
+    Log.w("VaultFiles", "No preview of this picture", e)
+    null
 }
 
 private const val STILL_EDGE = 512

@@ -71,6 +71,15 @@ class VaultContentTest {
         assertEquals(listOf("g", "wsg"), content(items).boards)
     }
 
+    @Test fun `files that only Nextcloud has can be left out`() {
+        val here = saved("a")
+        val there = saved("b").copy(onPhone = false, uploadedAt = 1)
+        assertFalse("with everything here there is nothing to choose", content(listOf(here)).someAway)
+        assertTrue(content(listOf(here, there)).someAway)
+        assertEquals(listOf("a", "b"), content(listOf(here, there)).shown.map { it.id })
+        assertEquals(listOf("a"), content(listOf(here, there), filter = VaultFilter(onPhone = true)).shown.map { it.id })
+    }
+
     @Test fun `the thread list counts its files and searches titles and numbers`() {
         val kept = listOf(KeptThread("g", 100, "Desk thread", 40, 0), KeptThread("a", 7, "Anime", 3, 0))
         fun rows(query: String) = content(listOf(saved("a"), saved("b")), query, threads = kept, threadsOpen = true).threads

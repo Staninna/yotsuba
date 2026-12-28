@@ -56,7 +56,7 @@ class RefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         // The refresh runs whatever the notification switch says; only the notification is gated.
         if (summary.newUnread > 0 && settings.bookmarkNotifications) app.notifications.newReplies(summary)
         app.library.trimHistory(settings.historyRetention)
-        app.vault.purgeExpired()
+        app.emptyTrash()
         app.vault.retryFailed()
         return Result.success()
     }

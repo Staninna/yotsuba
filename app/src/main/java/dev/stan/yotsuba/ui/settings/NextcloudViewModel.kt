@@ -87,7 +87,11 @@ class NextcloudViewModel(private val app: AppContainer) : ViewModel() {
     }
 
     fun codeSaved() {
-        app.scope.launch { app.sync.codeSaved() }
+        app.scope.launch {
+            app.sync.codeSaved()
+            // Files that had to wait for this may leave the phone now.
+            app.syncNow(asked = false)
+        }
     }
 
     fun syncNow() {

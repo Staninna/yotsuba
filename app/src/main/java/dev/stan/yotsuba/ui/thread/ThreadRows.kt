@@ -1,5 +1,6 @@
 package dev.stan.yotsuba.ui.thread
 
+import dev.stan.yotsuba.data.vault.SavedCopy
 import dev.stan.yotsuba.domain.model.Filter
 import dev.stan.yotsuba.domain.model.FilterAction
 import dev.stan.yotsuba.domain.model.FilterMatcher
@@ -214,7 +215,7 @@ internal fun postStates(
     details: ThreadDetails,
     session: Session,
     saves: Map<String, SaveState>,
-    savedPaths: Map<String, String> = emptyMap(),
+    copies: Map<String, SavedCopy> = emptyMap(),
     verdicts: Map<Long, Filter> = emptyMap(),
 ): Map<Long, PostUiState> {
     val revealedText = session.revealedText.groupBy({ it.first }, { it.second })
@@ -228,7 +229,7 @@ internal fun postStates(
             imageSpoilerRevealed = post.no in session.revealedImages,
             backlinks = details.backlinks[post.no].orEmpty(),
             save = post.presentMedia?.fullUrl?.let { saves[it] },
-            savedPath = post.presentMedia?.fullUrl?.let { savedPaths[it] },
+            copy = post.presentMedia?.fullUrl?.let { copies[it] },
             highlighted = post.no == session.highlightedPostNo,
             imageExpanded = post.presentMedia != null && post.no in session.expandedImages,
             faded = verdicts[post.no]?.action == FilterAction.FADE,

@@ -83,6 +83,11 @@ class NextcloudTest {
         assertEquals(CloudError.SERVER_FULL, runCatching { folder().prepare() }.exceptionOrNull()?.toCloudError())
     }
 
+    @Test fun `a login page that says 200 is not a folder that was made`() = runTest {
+        answer(200, "<html>Log in</html>")
+        assertEquals(CloudError.SERVER, runCatching { folder().prepare() }.exceptionOrNull()?.toCloudError())
+    }
+
     @Test fun `a file goes up with its length and comes down as it was`() = runTest {
         answer(201)
         folder().put("m/abc", 5) { it.write("hello".encodeToByteArray()) }

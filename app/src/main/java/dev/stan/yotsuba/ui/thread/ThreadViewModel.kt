@@ -3,6 +3,7 @@ package dev.stan.yotsuba.ui.thread
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.stan.yotsuba.AppContainer
+import dev.stan.yotsuba.data.vault.SavedCopy
 import dev.stan.yotsuba.domain.model.ArchiveHosts
 import dev.stan.yotsuba.domain.model.Board
 import dev.stan.yotsuba.domain.model.DataResult
@@ -91,12 +92,12 @@ class ThreadViewModel(
     private data class Kept(
         val watch: WatchState?,
         val saves: Map<String, SaveState>,
-        val paths: Map<String, String>,
+        val copies: Map<String, SavedCopy>,
         val claimed: Set<Long>,
     )
 
     private val watch = library.watched(board, threadNo).map { mark -> mark?.let { WatchState(it.autoSave) } }.distinctUntilChanged()
-    private val kept = combine(watch, app.vault.states, app.vault.paths, library.claimed(board, threadNo), ::Kept)
+    private val kept = combine(watch, app.vault.states, app.vault.copies, library.claimed(board, threadNo), ::Kept)
 
     val state: StateFlow<Load<ThreadContent>> = combine(result, reading, kept, session, boardInfo) { result, reading, kept, session, board ->
         result.toLoad { content(it, reading, kept, session, board) }
@@ -115,7 +116,7 @@ class ThreadViewModel(
             watch = kept.watch,
             revealAllSpoilers = settings.revealAllSpoilers,
             fullPictures = reading.fullPictures,
-            postStates = postStates(details, session, kept.saves, kept.paths, verdicts),
+            postStates = postStates(details, session, kept.saves, kept.copies, verdicts),
             rows = threadRows(details, session, verdicts).also { lastRows = it },
             autoRefreshEnabled = autoRefreshOn(session, settings),
             archivedNotice = session.archived || details.archived,

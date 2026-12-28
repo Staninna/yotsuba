@@ -28,10 +28,10 @@ class YotsubaApp : Application(), SingletonImageLoader.Factory {
         ProcessLifecycleOwner.get().lifecycle.addObserver(lock)
     }
 
-    /** Coil shares the app's OkHttp client but keeps its own disk cache, apart from the small JSON one. */
+    /** Coil shares the app's connections but keeps its own disk cache, apart from the small JSON one. */
     override fun newImageLoader(context: PlatformContext): ImageLoader = ImageLoader.Builder(context)
         .components {
-            add(OkHttpNetworkFetcherFactory(callFactory = { container().http }))
+            add(OkHttpNetworkFetcherFactory(callFactory = { container().fileHttp }))
             add(AnimatedImageDecoder.Factory())
         }
         .crossfade(true)

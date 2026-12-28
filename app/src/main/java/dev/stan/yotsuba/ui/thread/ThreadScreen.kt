@@ -1,6 +1,7 @@
 package dev.stan.yotsuba.ui.thread
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemGestures
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -22,8 +24,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkBorder
-import androidx.compose.material.icons.rounded.CheckBox
-import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FiberNew
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -34,8 +34,6 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.VerticalAlignBottom
 import androidx.compose.material.icons.rounded.VerticalAlignTop
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingToolbarDefaults
@@ -43,7 +41,6 @@ import androidx.compose.material3.FloatingToolbarExitDirection
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -77,9 +74,6 @@ import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.toggleableState
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -95,8 +89,11 @@ import dev.stan.yotsuba.ui.LocalNav
 import dev.stan.yotsuba.ui.Nav
 import dev.stan.yotsuba.ui.components.BackButton
 import dev.stan.yotsuba.ui.components.Haptics
+import dev.stan.yotsuba.ui.components.IconButton
 import dev.stan.yotsuba.ui.components.LoadContent
 import dev.stan.yotsuba.ui.components.LocalApp
+import dev.stan.yotsuba.ui.components.Menu
+import dev.stan.yotsuba.ui.components.MenuLine
 import dev.stan.yotsuba.ui.components.RefreshBox
 import dev.stan.yotsuba.ui.components.SearchField
 import dev.stan.yotsuba.ui.components.plus
@@ -454,6 +451,9 @@ private fun Modifier.siblingSwipe(board: String, threadNo: Long, nav: Nav, hapti
     val scope = rememberCoroutineScope()
     val noNext = stringResource(R.string.no_next_thread)
     val noPrevious = stringResource(R.string.no_previous_thread)
+    val gestures = WindowInsets.systemGestures
+    // As Android's own gesture does it, so an open search or preview closes first.
+    val back = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     return pointerInput(board, threadNo, nav) {
         fun swipe(forward: Boolean) {
             val beside = nav.neighbours(board, threadNo) ?: return
@@ -465,7 +465,7 @@ private fun Modifier.siblingSwipe(board: String, threadNo: Long, nav: Nav, hapti
                 scope.launch { snackbar.say(if (forward) noNext else noPrevious) }
             }
         }
-        detectViewerSwipe(onSwipeLeft = { swipe(true) }, onSwipeRight = { swipe(false) })
+        detectViewerSwipe(gestures, onBack = { back?.onBackPressed() }, onSwipeLeft = { swipe(true) }, onSwipeRight = { swipe(false) })
     }
 }
 
@@ -524,35 +524,30 @@ private fun ThreadTopBar(
                 }
             }
             IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.more)) }
-            DropdownMenu(menu, onDismissRequest = { menu = false }) {
-                fun pick(action: () -> Unit) = { menu = false; action() }
-                if (content != null) {
-                    val autoSave = content.watch?.autoSave == true
-                    CheckItem(R.string.auto_save, autoSave, pick { model.setAutoSave(!autoSave) })
-                    if (content.mediaPosts.isNotEmpty()) MenuItem(R.string.save_all_files, pick(onSaveAll))
-                    CheckItem(R.string.tree_view, content.treeView, pick(model::toggleTreeView))
-                    content.unreadOnly?.let { CheckItem(R.string.unread_only, it, pick(model::toggleUnreadOnly)) }
-                    CheckItem(R.string.auto_refresh, content.autoRefreshEnabled, pick(model::toggleAutoRefresh))
-                    HorizontalDivider()
-                }
-                MenuItem(R.string.share, pick { context.shareText(webUrl) })
-                MenuItem(R.string.copy_link, pick { onCopy(webUrl) })
-                MenuItem(R.string.open_in_browser, pick { onOpenExternal(content?.archiveUrl ?: webUrl) })
-            }
+            Menu(
+                menu, onDismiss = { menu = false },
+                content?.run {
+                    listOfNotNull(
+                        MenuLine.Switch(stringResource(R.string.auto_save), watch?.autoSave == true, model::setAutoSave),
+                        if (mediaPosts.isEmpty()) null else MenuLine.Act(stringResource(R.string.save_all_files), onClick = onSaveAll),
+                    )
+                }.orEmpty(),
+                content?.run {
+                    listOfNotNull(
+                        MenuLine.Switch(stringResource(R.string.tree_view), treeView) { model.toggleTreeView() },
+                        unreadOnly?.let { MenuLine.Switch(stringResource(R.string.unread_only), it) { model.toggleUnreadOnly() } },
+                        MenuLine.Switch(stringResource(R.string.auto_refresh), autoRefreshEnabled) { model.toggleAutoRefresh() },
+                    )
+                }.orEmpty(),
+                listOf(
+                    MenuLine.Act(stringResource(R.string.share)) { context.shareText(webUrl) },
+                    MenuLine.Act(stringResource(R.string.copy_link)) { onCopy(webUrl) },
+                    MenuLine.Act(stringResource(R.string.open_in_browser)) { onOpenExternal(content?.archiveUrl ?: webUrl) },
+                ),
+            )
         },
     )
 }
-
-@Composable
-private fun MenuItem(label: Int, onClick: () -> Unit) = DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = onClick)
-
-@Composable
-private fun CheckItem(label: Int, checked: Boolean, onClick: () -> Unit) = DropdownMenuItem(
-    text = { Text(stringResource(label)) },
-    trailingIcon = { Icon(if (checked) Icons.Rounded.CheckBox else Icons.Rounded.CheckBoxOutlineBlank, null) },
-    onClick = onClick,
-    modifier = Modifier.semantics { toggleableState = ToggleableState(checked) },
-)
 
 /** What is out of the ordinary about the list below: a copy, a filter, answers to the user. */
 @Composable

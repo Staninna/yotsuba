@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.stan.yotsuba.AppContainer
@@ -180,11 +181,21 @@ class FlowTest {
         open()
         tap("Bicycles")
         tap("chainring.png, 64×48")
-        swipe("chainring.png") { swipeLeft() }
+        swipe("chainring.png") { swipeLeft(startX = width * 0.8f) }
         see(">>101")
         swipe("chainring.png, 64×48") { swipeRight() }
         gone(">>101")
         back()
+        see("Wax your chain")
+    }
+
+    @Test fun aSwipeThatJustMissesTheBackStripStillGoesBack() {
+        open()
+        tap("Bicycles")
+        tap("chainring.png, 64×48")
+        // Beside the strip Android keeps for itself, on the side where a swipe inwards points left.
+        swipe("chainring.png") { swipeLeft(startX = width - 36.dp.toPx()) }
+        gone("chainring.png")
         see("Wax your chain")
     }
 

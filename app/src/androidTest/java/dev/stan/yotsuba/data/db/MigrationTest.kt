@@ -14,7 +14,7 @@ class MigrationTest {
 
     private fun migrate(fill: (SupportSQLiteDatabase) -> Unit): SupportSQLiteDatabase {
         helper.createDatabase(NAME, 13).use(fill)
-        return helper.runMigrationsAndValidate(NAME, 14, true, MIGRATION_13_14)
+        return helper.runMigrationsAndValidate(NAME, 15, true, MIGRATION_13_14, MIGRATION_14_15)
     }
 
     private fun SupportSQLiteDatabase.rows(sql: String): List<List<String?>> = query(sql).use { c ->
@@ -51,6 +51,28 @@ class MigrationTest {
         }
         assertEquals(listOf(listOf("1", "2")), db.rows("SELECT id, files FROM legacy_vault"))
         assertEquals("the import reads the folder, not the old index", emptyList<Any>(), db.rows("SELECT * FROM media"))
+        db.close()
+    }
+
+    @Test fun theVaultOf30StaysAsItIsAndNothingCountsAsSentAway() {
+        helper.createDatabase(NAME, 14).use {
+            fun row(id: String, onPhone: Int, uploadedAt: String, trashedAt: String) = it.execSQL(
+                "INSERT INTO media (id, sourceUrl, board, threadNo, filename, ext, width, height, sizeBytes, savedAt, spoiler, onPhone, uploadedAt, trashedAt) " +
+                    "VALUES ('$id', 'u/$id', 'g', 1, 'cat', '.jpg', 1, 2, 3, 4, 0, $onPhone, $uploadedAt, $trashedAt)",
+            )
+            row("both", 1, "5", "NULL")
+            row("server", 0, "5", "NULL")
+            row("trash", 1, "NULL", "6")
+        }
+        val db = helper.runMigrationsAndValidate(NAME, 15, true, MIGRATION_14_15)
+        assertEquals(
+            listOf(
+                listOf("both", "1", "5", null, null, null, "0"),
+                listOf("server", "0", "5", null, null, null, "0"),
+                listOf("trash", "1", null, "6", null, null, "0"),
+            ),
+            db.rows("SELECT id, onPhone, uploadedAt, trashedAt, usedAt, keep, away FROM media ORDER BY id"),
+        )
         db.close()
     }
 

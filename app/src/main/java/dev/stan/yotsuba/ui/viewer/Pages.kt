@@ -18,18 +18,20 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeMute
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.BrokenImage
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.VideocamOff
+import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -49,8 +51,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -59,9 +63,14 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.compose.PlayerSurface
 import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
 import dev.stan.yotsuba.R
+import dev.stan.yotsuba.data.cloud.CloudError
 import dev.stan.yotsuba.domain.text.FileSize
 import dev.stan.yotsuba.domain.text.TimeFormat
+import dev.stan.yotsuba.ui.components.FilledTonalButton
+import dev.stan.yotsuba.ui.components.IconButton
+import dev.stan.yotsuba.ui.components.message
 import dev.stan.yotsuba.ui.components.sharedMedia
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -92,9 +101,11 @@ internal fun ImagePage(
     muted: Boolean,
     /** Data saver on a metered connection: the full picture waits for a tap. */
     holdBack: Boolean,
+    bring: suspend (ViewerPage) -> CloudError?,
     onTap: () -> Unit,
     onHold: () -> Unit,
 ) {
+    val context = LocalContext.current
     val state = rememberZoomableImageState(rememberZoomableState(zoomSpec = zoom))
     SoundTrack(page.soundUrl, playWhenReady = selected && playing, muted = muted)
     var asked by remember(page.id) { mutableStateOf(false) }
@@ -107,24 +118,27 @@ internal fun ImagePage(
             modifier = Modifier.fitted(page).sharedMedia(page.sharedKey.takeIf { selected }),
         )
         when {
+            page.inCloud -> FromCloud(page, selected, holdBack, bring, onTap)
             page.source == null -> NotHere(onTap)
             waiting -> Box(
                 Modifier.fillMaxSize().combinedClickable(onClick = onTap, onLongClick = onHold),
                 contentAlignment = Alignment.Center,
-            ) {
-                FilledTonalButton(onClick = { asked = true }) {
-                    Icon(Icons.Rounded.Download, null, Modifier.padding(end = 8.dp).size(18.dp))
-                    Text(stringResource(R.string.load_size, FileSize.format(page.sizeBytes)))
-                }
+            ) { LoadButton(page) { asked = true } }
+            else -> {
+                var tries by remember(page.source) { mutableIntStateOf(0) }
+                var failed by remember(page.source, tries) { mutableStateOf(false) }
+                ZoomableAsyncImage(
+                    model = remember(page.source, tries) {
+                        ImageRequest.Builder(context).data(page.source).listener(onError = { _, _ -> failed = true }).build()
+                    },
+                    contentDescription = page.name + page.ext,
+                    state = state,
+                    onClick = { onTap() },
+                    onLongClick = { onHold() },
+                    modifier = Modifier.fillMaxSize(),
+                )
+                if (failed) Failed(stringResource(R.string.picture_failed), Icons.Rounded.BrokenImage) { tries++ }
             }
-            else -> ZoomableAsyncImage(
-                model = page.source,
-                contentDescription = page.name + page.ext,
-                state = state,
-                onClick = { onTap() },
-                onLongClick = { onHold() },
-                modifier = Modifier.fillMaxSize(),
-            )
         }
     }
 }
@@ -133,7 +147,52 @@ internal fun ImagePage(
 private fun Modifier.fitted(page: ViewerPage): Modifier =
     if (page.width > 0 && page.height > 0) aspectRatio(page.width.toFloat() / page.height) else fillMaxSize()
 
-/** A vault file that is on the server but has not come back to this phone. */
+@Composable
+private fun LoadButton(page: ViewerPage, onClick: () -> Unit) = FilledTonalButton(onClick) {
+    Icon(Icons.Rounded.Download, null, Modifier.padding(end = 8.dp).size(18.dp))
+    Text(stringResource(R.string.load_size, FileSize.format(page.sizeBytes)))
+}
+
+/**
+ * Over the preview of a file that only Nextcloud has: fetches it once the page is on screen.
+ * The page changes by itself when the file is there, so all this has to show is the waiting
+ * and what went wrong.
+ */
+@kotlin.OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun FromCloud(page: ViewerPage, selected: Boolean, holdBack: Boolean, bring: suspend (ViewerPage) -> CloudError?, onTap: () -> Unit) {
+    var asked by remember(page.id) { mutableStateOf(false) }
+    var tries by remember(page.id) { mutableIntStateOf(0) }
+    var problem by remember(page.id) { mutableStateOf<CloudError?>(null) }
+    val fetching = selected && (asked || !holdBack)
+    LaunchedEffect(page.id, tries, fetching) {
+        if (!fetching) return@LaunchedEffect
+        problem = null
+        problem = bring(page)
+    }
+    Box(Modifier.fillMaxSize().combinedClickable(onClick = onTap), contentAlignment = Alignment.Center) {
+        val failed = problem
+        when {
+            failed != null -> Failed(stringResource(failed.message), Icons.Rounded.CloudOff) { tries++ }
+            fetching -> ContainedLoadingIndicator(Modifier.size(64.dp))
+            holdBack -> LoadButton(page) { asked = true }
+        }
+    }
+}
+
+/** What went wrong and a way to try again, readable over whatever preview is behind it. */
+@Composable
+private fun Failed(text: String, icon: ImageVector, onRetry: () -> Unit) = Column(
+    Modifier.padding(32.dp).clip(RoundedCornerShape(28.dp)).background(Color.Black.copy(alpha = 0.7f)).padding(24.dp),
+    Arrangement.spacedBy(12.dp),
+    Alignment.CenterHorizontally,
+) {
+    Icon(icon, null, tint = Color.White)
+    Text(text, color = Color.White, textAlign = TextAlign.Center)
+    FilledTonalButton(onRetry) { Text(stringResource(R.string.retry)) }
+}
+
+/** A vault file without an address to fetch it from. */
 @Composable
 private fun NotHere(onTap: () -> Unit) = Column(
     Modifier.fillMaxSize().combinedClickable(onClick = onTap).padding(32.dp),
@@ -152,7 +211,18 @@ private const val SEEK_HINT_MS = 700L
 @OptIn(UnstableApi::class)
 @kotlin.OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun VideoPage(page: ViewerPage, feed: MediaFeedState, selected: Boolean, behaviour: ViewerBehaviour, once: Boolean, onEnded: () -> Unit, onHold: () -> Unit, chrome: Boolean) {
+internal fun VideoPage(
+    page: ViewerPage,
+    feed: MediaFeedState,
+    selected: Boolean,
+    behaviour: ViewerBehaviour,
+    once: Boolean,
+    holdBack: Boolean,
+    bring: suspend (ViewerPage) -> CloudError?,
+    onEnded: () -> Unit,
+    onHold: () -> Unit,
+    chrome: Boolean,
+) {
     val playing = selected && feed.playbackOn
     val playback = rememberVideoPlayback(
         page = page,
@@ -213,11 +283,9 @@ internal fun VideoPage(page: ViewerPage, feed: MediaFeedState, selected: Boolean
             )
         }
         when {
+            page.inCloud -> FromCloud(page, selected, holdBack, bring, feed::toggleChrome)
             page.source == null -> NotHere(feed::toggleChrome)
-            playback.failed -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.video_failed), color = Color.White)
-                FilledTonalButton(onClick = { playback.retry(playing) }) { Text(stringResource(R.string.retry)) }
-            }
+            playback.failed -> Failed(stringResource(R.string.video_failed), Icons.Rounded.VideocamOff) { playback.retry(playing) }
             // Only once playing has been asked for: a video that waits for a tap is not loading.
             playing && (!playback.firstFrame || playback.buffering) -> LoadingIndicator(Modifier.size(56.dp))
         }

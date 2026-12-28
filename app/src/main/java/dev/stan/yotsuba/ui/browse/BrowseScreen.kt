@@ -3,35 +3,33 @@ package dev.stan.yotsuba.ui.browse
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryScrollableTabRow
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -52,6 +50,8 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -61,9 +61,16 @@ import dev.stan.yotsuba.domain.model.CatalogLayout
 import dev.stan.yotsuba.domain.model.CatalogSort
 import dev.stan.yotsuba.ui.LocalNav
 import dev.stan.yotsuba.ui.components.BackButton
+import dev.stan.yotsuba.ui.components.BlockTitle
+import dev.stan.yotsuba.ui.components.Group
+import dev.stan.yotsuba.ui.components.IconButton
 import dev.stan.yotsuba.ui.components.LocalApp
+import dev.stan.yotsuba.ui.components.OneOf
+import dev.stan.yotsuba.ui.components.PickRow
 import dev.stan.yotsuba.ui.components.SearchField
 import dev.stan.yotsuba.ui.components.Sheet
+import dev.stan.yotsuba.ui.components.Toggle
+import dev.stan.yotsuba.ui.components.connectedShapes
 import dev.stan.yotsuba.ui.components.valueOrNull
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.launch
@@ -102,16 +109,7 @@ fun BrowseScreen(favourites: List<String>, padding: PaddingValues, reselected: S
                     IconButton(onClick = nav::settings) { Icon(Icons.Rounded.Settings, stringResource(R.string.settings)) }
                 }
                 Row(Modifier.background(MaterialTheme.colorScheme.surface), verticalAlignment = Alignment.CenterVertically) {
-                    PrimaryScrollableTabRow(at, Modifier.weight(1f), edgePadding = 8.dp, divider = {}) {
-                        favourites.forEachIndexed { index, code ->
-                            Tab(
-                                selected = index == at,
-                                onClick = { scope.launch { pager.animateScrollToPage(index) } },
-                                text = { Text("/$code/") },
-                                unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
+                    BoardTabs(favourites, at, Modifier.weight(1f)) { scope.launch { pager.animateScrollToPage(it) } }
                     IconButton(onClick = nav::boards) { Icon(Icons.Rounded.Apps, stringResource(R.string.all_boards)) }
                 }
             }
@@ -123,6 +121,26 @@ fun BrowseScreen(favourites: List<String>, padding: PaddingValues, reselected: S
             val grid = rememberCatalogGrid(pane)
             grids[code] = grid
             CatalogPane(code, pane, inner, snackbar, grid)
+        }
+    }
+}
+
+/** The favourites side by side. A swipe through the boards keeps the open one in view. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun BoardTabs(favourites: List<String>, at: Int, modifier: Modifier = Modifier, onOpen: (Int) -> Unit) {
+    val row = rememberLazyListState()
+    LaunchedEffect(at) { row.animateScrollToItem(at, scrollOffset = -row.layoutInfo.viewportSize.width / 3) }
+    LazyRow(
+        modifier.selectableGroup(), row,
+        contentPadding = PaddingValues(start = 16.dp, end = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+    ) {
+        itemsIndexed(favourites, key = { _, code -> code }) { index, code ->
+            Toggle(
+                "/$code/", index == at, { onOpen(index) }, Modifier.semantics { role = Role.Tab },
+                shapes = connectedShapes(index, favourites.size),
+            )
         }
     }
 }
@@ -182,7 +200,7 @@ private fun CatalogBar(
         navigationIcon = navigation,
         title = {
             Column {
-                Text(info?.title ?: "/$board/", style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(info?.title ?: "/$board/", style = MaterialTheme.typography.titleLargeEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val filtered = content?.filteredCount ?: 0
                 if (filtered > 0) {
                     Text(
@@ -209,30 +227,14 @@ private fun CatalogBar(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ViewOptions(content: CatalogContent, model: CatalogViewModel, onDismiss: () -> Unit) = Sheet(onDismiss) {
-    Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(stringResource(R.string.layout), style = MaterialTheme.typography.titleMedium)
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-            CatalogLayout.entries.forEachIndexed { index, layout ->
-                SegmentedButton(
-                    selected = layout == content.layout,
-                    onClick = { model.setLayout(layout) },
-                    shape = SegmentedButtonDefaults.itemShape(index, CatalogLayout.entries.size),
-                ) { Text(stringResource(layout.label), maxLines = 1) }
-            }
-        }
-        Text(stringResource(R.string.sort_by), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
-        CatalogSort.entries.forEach { sort ->
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .selectable(sort == content.sort, role = Role.RadioButton) { model.setSort(sort) },
-            ) {
-                RadioButton(sort == content.sort, onClick = null)
-                Text(stringResource(sort.label))
-            }
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+        BlockTitle(stringResource(R.string.layout), Modifier.padding(horizontal = 16.dp))
+        OneOf(
+            CatalogLayout.entries, content.layout, { stringResource(it.label) },
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp), model::setLayout,
+        )
+        Group(stringResource(R.string.sort_by)) {
+            CatalogSort.entries.forEach { sort -> PickRow(stringResource(sort.label), sort == content.sort) { model.setSort(sort) } }
         }
     }
 }

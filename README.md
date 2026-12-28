@@ -55,6 +55,10 @@ password. After that Yotsuba uploads over Wi-Fi by itself:
 - What you delete goes to the trash for a week and is then deleted. The copy on Nextcloud goes to
   Nextcloud's own trash at that moment.
 
+Your vault doesn't have to fill your phone. Under Settings, Nextcloud, choose what stays: everything,
+what you used lately, up to a limit, or as little as possible. The rest keeps a small preview, and
+opening a file brings it back. You can also tell one file to stay, or to leave.
+
 You get a recovery code once. Put it in your password manager. On a new phone, log in, type the code,
 and everything comes back: files, saved threads, watched threads, history and settings. Without the
 code nobody can open the vault.

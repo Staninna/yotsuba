@@ -7,8 +7,10 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
 import androidx.room.Upsert
+import dev.stan.yotsuba.data.cloud.FileMark
 import dev.stan.yotsuba.data.cloud.LocalObject
 import dev.stan.yotsuba.domain.model.KeptThread
+import dev.stan.yotsuba.domain.model.StoredFile
 import kotlinx.coroutines.flow.Flow
 
 /** Watched threads, history and hidden threads: what the user built up by reading. */
@@ -181,7 +183,7 @@ interface MediaDao {
     suspend fun nextToFetch(): MediaEntity?
 
     @Query(
-        "UPDATE media SET onPhone = 1, error = NULL, sizeBytes = :sizeBytes, width = :width, height = :height, " +
+        "UPDATE media SET onPhone = 1, away = 0, error = NULL, sizeBytes = :sizeBytes, width = :width, height = :height, " +
             "durationMs = :durationMs, hasAudio = :hasAudio WHERE id = :id",
     )
     suspend fun markOnPhone(id: String, sizeBytes: Long, width: Int, height: Int, durationMs: Long?, hasAudio: Boolean?)
@@ -197,6 +199,17 @@ interface MediaDao {
 
     @Query("SELECT * FROM media WHERE trashedAt IS NOT NULL AND trashedAt < :cutoff")
     suspend fun trashedBefore(cutoff: Long): List<MediaEntity>
+
+    /** Leaves the row alone when it was opened after [since], so leafing back and forth writes nothing. */
+    @Query("UPDATE media SET usedAt = :at WHERE id = :id AND (usedAt IS NULL OR usedAt < :since)")
+    suspend fun markUsed(id: String, at: Long, since: Long)
+
+    @Query("UPDATE media SET keep = :keep WHERE id IN (:ids)")
+    suspend fun setKeep(ids: List<String>, keep: Boolean?)
+
+    /** Lets the sync take the files away at once, however lately they were opened. */
+    @Query("UPDATE media SET usedAt = NULL WHERE id IN (:ids)")
+    suspend fun forgetUse(ids: List<String>)
 }
 
 @Dao
@@ -249,15 +262,57 @@ interface CloudDao {
     @Query("SELECT id FROM media WHERE onPhone = 1 AND uploadedAt IS NULL AND trashedAt IS NULL ORDER BY savedAt DESC")
     suspend fun toUpload(): List<String>
 
-    @Query("SELECT id FROM media WHERE onPhone = 0 AND uploadedAt IS NOT NULL AND trashedAt IS NULL ORDER BY savedAt DESC")
-    suspend fun toRestore(): List<String>
+    /** Every file outside the trash, newest first. */
+    @Query(
+        "SELECT id, ext, sizeBytes, savedAt, usedAt, keep, uploadedAt IS NOT NULL AS uploaded, onPhone, away " +
+            "FROM media WHERE trashedAt IS NULL ORDER BY savedAt DESC",
+    )
+    suspend fun storedFiles(): List<StoredFile>
 
-    @Query("UPDATE media SET uploadedAt = :at WHERE id = :id")
+    /** The file has left this phone and its preview is there. */
+    @Query("UPDATE media SET onPhone = 0, away = 1 WHERE id = :id")
+    suspend fun markAway(id: String)
+
+    /** The file has to come back; this puts it in line. */
+    @Query("UPDATE media SET away = 0 WHERE id = :id")
+    suspend fun markExpected(id: String)
+
+    /** On the server for certain, it no longer matters that its own source once failed. */
+    @Query("UPDATE media SET uploadedAt = :at, error = CASE WHEN :at IS NULL THEN error ELSE NULL END WHERE id = :id")
     suspend fun markUploaded(id: String, at: Long?)
+
+    /** What the user said about files the server has. The objects there do not say it themselves. */
+    @Query("SELECT id, trashedAt, keep FROM media WHERE uploadedAt IS NOT NULL AND (trashedAt IS NOT NULL OR keep IS NOT NULL) ORDER BY id")
+    fun marks(): Flow<List<MarkedFile>>
+
+    /**
+     * Takes over what the server heard about its files up to [savedAt]. It heard of a file
+     * that was taken out of the trash again as well: that one has no mark. What was thrown
+     * away on this phone after that stays thrown away.
+     */
+    @Transaction
+    suspend fun takeOverMarks(marks: Map<String, FileMark>, savedAt: Long) {
+        emptyMarks(before = savedAt)
+        marks.forEach { (id, mark) -> addMark(id, mark.trashedAt, mark.keep) }
+    }
+
+    /** Gives everything in the trash a new week. */
+    @Query("UPDATE media SET trashedAt = :now WHERE trashedAt IS NOT NULL")
+    suspend fun restartTrash(now: Long)
+
+    @Query("UPDATE media SET trashedAt = NULL WHERE uploadedAt IS NOT NULL AND trashedAt < :before")
+    suspend fun emptyMarks(before: Long)
+
+    @Query("UPDATE media SET trashedAt = COALESCE(trashedAt, :trashedAt), keep = COALESCE(keep, :keep) WHERE id = :id")
+    suspend fun addMark(id: String, trashedAt: Long?, keep: Boolean?)
 
     /** Files the database expects on this phone, to compare with what is really there. */
     @Query("SELECT id, ext FROM media WHERE onPhone = 1")
     suspend fun expectedFiles(): List<ExpectedFile>
+
+    /** Files that left a preview behind. */
+    @Query("SELECT id FROM media WHERE away = 1")
+    suspend fun expectedPreviews(): List<String>
 
     @Query("UPDATE media SET onPhone = 0 WHERE id = :id")
     suspend fun markMissing(id: String)
@@ -268,7 +323,7 @@ interface CloudDao {
     @Query("UPDATE threads SET remoteId = NULL, uploadedAt = NULL, dirty = 1")
     suspend fun forgetThreadUploads()
 
-    @Query("SELECT id, uploadedAt IS NOT NULL AS uploaded, sizeBytes FROM media")
+    @Query("SELECT id, uploadedAt IS NOT NULL AS uploaded, sizeBytes, onPhone FROM media")
     suspend fun mediaIndex(): List<LocalObject>
 
     @Query("SELECT remoteId FROM threads WHERE remoteId IS NOT NULL")
@@ -311,7 +366,8 @@ interface CloudDao {
     /** Everything the sync still has to do, for the status line and to know when to run. */
     @Query(
         "SELECT (SELECT COUNT(*) FROM media WHERE onPhone = 1 AND uploadedAt IS NULL AND trashedAt IS NULL) AS uploads, " +
-            "(SELECT COUNT(*) FROM media WHERE onPhone = 0 AND uploadedAt IS NOT NULL AND trashedAt IS NULL) AS downloads, " +
+            "(SELECT COUNT(*) FROM media WHERE onPhone = 0 AND away = 0 AND uploadedAt IS NOT NULL AND trashedAt IS NULL) AS downloads, " +
+            "(SELECT COUNT(*) FROM media WHERE onPhone = 1 AND keep = 0 AND uploadedAt IS NOT NULL AND trashedAt IS NULL) AS leaving, " +
             "(SELECT COUNT(*) FROM threads WHERE uploadedAt IS NULL) AS threads, " +
             "(SELECT COUNT(*) FROM remote_deletes) AS deletes",
     )
@@ -325,7 +381,9 @@ interface CloudDao {
 
     data class ExpectedFile(val id: String, val ext: String)
 
-    data class PendingSync(val uploads: Int, val downloads: Int, val threads: Int, val deletes: Int) {
-        val total: Int get() = uploads + downloads + threads + deletes
+    data class MarkedFile(val id: String, val trashedAt: Long?, val keep: Boolean?)
+
+    data class PendingSync(val uploads: Int, val downloads: Int, val leaving: Int, val threads: Int, val deletes: Int) {
+        val total: Int get() = uploads + downloads + leaving + threads + deletes
     }
 }

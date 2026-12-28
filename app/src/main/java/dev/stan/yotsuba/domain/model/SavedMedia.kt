@@ -33,12 +33,19 @@ data class SavedMedia(
     val trashedAt: Long?,
     /** Why the last download failed; null while there is nothing to report. */
     val error: String?,
+    /** The user's word on this one file: always on this phone, or not here. Null follows the settings. */
+    val keep: Boolean? = null,
+    /** Not on this phone on purpose. A file that still has to come back is neither here nor away. */
+    val away: Boolean = false,
 ) {
     val isVideo: Boolean get() = isVideoExt(ext)
     val displayName: String get() = "$filename$ext"
 
     /** Plays with sound: its own track, or a sound post's. Unprobed counts as silent. */
     val hasSound: Boolean get() = soundUrl != null || hasAudio == true
+
+    /** Nextcloud has it and this phone does not. */
+    val onlyInCloud: Boolean get() = !onPhone && uploadedAt != null
 
     /** Saved from a real thread, so there is a conversation to open. */
     val hasThread: Boolean get() = !board.startsWith("_") && threadNo > 0
@@ -70,11 +77,14 @@ data class VaultFilter(
     val board: String? = null,
     /** `threadKey(board, no)`. */
     val thread: String? = null,
+    /** Only what opens without Nextcloud. */
+    val onPhone: Boolean = false,
 ) {
-    val isEmpty: Boolean get() = kind == null && board == null && thread == null
+    val isEmpty: Boolean get() = kind == null && board == null && thread == null && !onPhone
 
     fun matches(m: SavedMedia): Boolean =
         (kind == null || kind.matches(m)) &&
+            (!onPhone || m.onPhone) &&
             (board == null || m.board == board) &&
             (thread == null || threadKey(m.board, m.threadNo) == thread)
 }

@@ -10,8 +10,13 @@ import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -19,12 +24,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
@@ -34,6 +41,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Search
@@ -41,7 +49,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -54,10 +62,13 @@ import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxState
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -75,6 +86,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.Clipboard
@@ -84,7 +96,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -115,6 +129,25 @@ fun rememberHaptics(): Haptics {
 fun BackButton(onBack: () -> Unit) = IconButton(onClick = onBack) {
     Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back))
 }
+
+/** The bar of a page that is a list of things: a large title that shrinks while the page scrolls. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun LargeBar(
+    title: String,
+    scroll: TopAppBarScrollBehavior,
+    onBack: (() -> Unit)? = null,
+    subtitle: String? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+) = LargeFlexibleTopAppBar(
+    title = { Text(title, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+    subtitle = subtitle?.let { { Text(it, maxLines = 1) } },
+    navigationIcon = { onBack?.let { BackButton(it) } },
+    actions = actions,
+    // The blocks that scroll under it stand out against the page, and so do they against the bar.
+    colors = TopAppBarDefaults.topAppBarColors(scrolledContainerColor = MaterialTheme.colorScheme.surface),
+    scrollBehavior = scroll,
+)
 
 /**
  * Starts at [query] and owns the text from there. The results come back a moment later, and a
@@ -203,27 +236,53 @@ suspend fun SnackbarHostState.say(message: String) {
     showSnackbar(message)
 }
 
+private val BlockCorner = 24.dp
+private val RowCorner = 4.dp
+private val PressedCorner = 16.dp
+
+/** The gap between the rows of a block. */
+val RowGap = 2.dp
+
+/**
+ * The shape of row [index] of [count] in a block: round where the block ends and nearly square
+ * where the next row is. While [touch] has a finger on it, all four corners are alike.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun rowShape(touch: InteractionSource, index: Int = 1, count: Int = 3): Shape {
+    val pressed by touch.collectIsPressedAsState()
+    val spring = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
+    fun rest(atTheEnd: Boolean) = if (pressed) PressedCorner else if (atTheEnd) BlockCorner else RowCorner
+    val top by animateDpAsState(rest(index == 0), spring, label = "top corners")
+    val bottom by animateDpAsState(rest(index == count - 1), spring, label = "bottom corners")
+    // A spring can shoot past zero, and a corner cannot.
+    fun Dp.corner() = coerceAtLeast(0.dp)
+    return RoundedCornerShape(top.corner(), top.corner(), bottom.corner(), bottom.corner())
+}
+
+/** What a block of rows is called. */
+@Composable
+fun BlockTitle(text: String, modifier: Modifier = Modifier) = Text(
+    text,
+    style = MaterialTheme.typography.titleSmall,
+    color = MaterialTheme.colorScheme.primary,
+    modifier = modifier.padding(start = 16.dp, top = 20.dp, bottom = 8.dp).semantics { heading() },
+)
+
 /** Rows that belong together: one rounded block with hairline gaps. */
 @Composable
 fun Group(title: String? = null, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        if (title != null) {
-            Text(
-                title,
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = 16.dp, top = 20.dp, bottom = 8.dp).semantics { heading() },
-            )
-        }
+        if (title != null) BlockTitle(title)
         Column(
-            Modifier.clip(RoundedCornerShape(24.dp)),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            Modifier.clip(RoundedCornerShape(BlockCorner)),
+            verticalArrangement = Arrangement.spacedBy(RowGap),
             content = content,
         )
     }
 }
 
-/** One row of a [Group]. */
+/** One row of a [Group]. A [modifier] that reacts to a finger reports it to [touch]. */
 @Composable
 fun GroupRow(
     title: String,
@@ -231,15 +290,17 @@ fun GroupRow(
     summary: String? = null,
     icon: ImageVector? = null,
     trailing: (@Composable () -> Unit)? = null,
+    touch: MutableInteractionSource = remember { MutableInteractionSource() },
+    shape: Shape = rowShape(touch),
     onClick: (() -> Unit)? = null,
 ) = Row(
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(16.dp),
     modifier = Modifier
         .fillMaxWidth()
-        .clip(RoundedCornerShape(4.dp))
+        .clip(shape)
         .background(MaterialTheme.colorScheme.surfaceContainer)
-        .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+        .then(if (onClick != null) Modifier.clickable(touch, LocalIndication.current, onClick = onClick) else Modifier)
         .then(modifier)
         .heightIn(min = 56.dp)
         .padding(horizontal = 16.dp, vertical = 10.dp),
@@ -260,13 +321,34 @@ fun SwitchRow(
     summary: String? = null,
     icon: ImageVector? = null,
     enabled: Boolean = true,
-) = GroupRow(
-    title = title,
-    summary = summary,
-    icon = icon,
-    trailing = { Switch(checked, onCheckedChange = null, enabled = enabled) },
-    modifier = Modifier.toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChange),
-)
+) {
+    val touch = remember { MutableInteractionSource() }
+    GroupRow(
+        title = title,
+        summary = summary,
+        icon = icon,
+        trailing = {
+            Switch(
+                checked, onCheckedChange = null, enabled = enabled,
+                thumbContent = if (checked) ({ Icon(Icons.Rounded.Check, null, Modifier.size(SwitchDefaults.IconSize)) }) else null,
+            )
+        },
+        touch = touch,
+        modifier = Modifier.toggleable(checked, touch, LocalIndication.current, enabled, Role.Switch, onChange),
+    )
+}
+
+/** One of a few answers in a [Group] of them. */
+@Composable
+fun PickRow(title: String, picked: Boolean, onPick: () -> Unit) {
+    val touch = remember { MutableInteractionSource() }
+    GroupRow(
+        title,
+        trailing = { RadioButton(picked, onClick = null) },
+        touch = touch,
+        modifier = Modifier.selectable(picked, touch, LocalIndication.current, role = Role.RadioButton, onClick = onPick),
+    )
+}
 
 /** A setting with a handful of answers: the current one in the row, all of them in a dialog. */
 @Composable

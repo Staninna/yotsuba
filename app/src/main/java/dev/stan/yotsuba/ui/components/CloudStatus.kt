@@ -38,6 +38,7 @@ fun cloudStatus(): CloudStatus? {
                     SyncProgress.Phase.COMPARING -> R.string.sync_comparing
                     SyncProgress.Phase.UPLOADING -> R.string.sync_uploading
                     SyncProgress.Phase.DOWNLOADING -> R.string.sync_downloading
+                    SyncProgress.Phase.MAKING_ROOM -> R.string.sync_making_room
                 },
             )
             val count = if (running.total > 0) " · " + stringResource(R.string.progress_of, running.done, running.total) else ""
@@ -56,7 +57,7 @@ fun cloudStatus(): CloudStatus? {
     }
 }
 
-private val CloudError.message: Int
+val CloudError.message: Int
     get() = when (this) {
         CloudError.SIGNED_OUT -> R.string.cloud_error_signed_out
         CloudError.SERVER_FULL -> R.string.cloud_error_full

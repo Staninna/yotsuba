@@ -111,6 +111,22 @@ class VaultTest {
         assertEquals(listOf("m/${row.id}"), phone.db.cloud().pendingDeletes())
     }
 
+    @Test fun openingAFileCountsOnceInHalfAnHour() = runBlocking {
+        save()
+        vault.fetchPending()
+        val id = row(100).id
+        val first = phone.now
+        vault.opened(id)
+        phone.now += 60_000
+        vault.opened(id)
+        assertEquals(first, row(100).usedAt)
+        phone.now += 1_800_000
+        vault.opened(id)
+        assertEquals(phone.now, row(100).usedAt)
+        vault.setKeep(listOf(id), false)
+        assertNull("sent away, it need not wait for the hour after opening", row(100).usedAt)
+    }
+
     @Test fun aHalfWrittenFileIsGoneAfterADay() = runBlocking {
         val half = phone.files.media("half", ".part")
         half.parentFile!!.mkdirs()
@@ -139,12 +155,18 @@ class VaultTest {
         vault.save(thread.posts, thread)
         vault.fetchPending()
         vault.unsave(FakeWeb.fileUrl("n", opening))
-        assertEquals(listOf(101L), phone.media().map { it.postNo })
+        assertNotNull("the server may have it all the same", row(100).trashedAt)
         phone.settle()
         phone.web.offline = false
+        vault.save(thread.posts, thread, automatic = true)
         vault.fetchPending()
+        assertEquals("nor does a thread that saves by itself ask for it again", listOf(false, true), listOf(100L, 101L).map { row(it).onPhone })
         vault.unsave(FakeWeb.fileUrl("n", reply))
-        assertNotNull("one that is here goes to the trash", row(101).trashedAt)
+        assertNotNull(row(101).trashedAt)
+        // Undo puts it back in line.
+        vault.save(thread.posts, thread)
+        vault.fetchPending()
+        assertTrue(phone.has(row(100)))
     }
 
     @Test fun aFileFromThePhoneIsAddedByItsName() = runBlocking {
