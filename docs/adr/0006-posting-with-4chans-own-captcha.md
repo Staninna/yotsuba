@@ -13,9 +13,15 @@ The other danger is a post that goes out twice, or one that is lost after someon
 ## Decision
 
 - **The captcha is 4chan's own script in a small WebView**, in a page the app makes around it
-  (`ui/post/CaptchaView`). The script's address has a version in it, so the app reads it from the
+  (`ui/post/Captchas`). The script's address has a version in it, so the app reads it from the
   board's page. The page looks for the answer in the two hidden fields that 4chan's form sends. The
   user presses its button, as asking for a captcha starts a clock.
+- **The page belongs to the app, not to the reply screen** (since 3.2.1). 4chan can make someone wait
+  a minute, and that wait runs in the page. Once its button was pressed, the page stays alive until
+  it is used, dropped or the process ends, and a bar at the top of every other screen says how far it
+  is. It can't be the activity's, as a notification or a link opens an activity of its own.
+- **A challenge that takes 8 seconds to load is the user's turn.** Cloudflare then most likely wants
+  its box ticked, in a frame that neither the page nor the app can look into.
 - **The app sends the post itself**, with the WebView's cookies and its browser name, because a
   captcha belongs to the browser it was solved in. That is a third HTTP client next to the two of
   ADR-0003: it has other cookies, no rate limiter, time for an upload, and it never retries.

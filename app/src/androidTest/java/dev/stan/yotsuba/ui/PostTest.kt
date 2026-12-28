@@ -1,7 +1,6 @@
 package dev.stan.yotsuba.ui
 
-import android.util.Base64
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.material3.lightColorScheme
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.stan.yotsuba.AppContainer
 import dev.stan.yotsuba.FakeWeb
@@ -14,7 +13,9 @@ import dev.stan.yotsuba.memoryDatabase
 import dev.stan.yotsuba.testApp
 import dev.stan.yotsuba.testDir
 import dev.stan.yotsuba.testPreferences
-import dev.stan.yotsuba.ui.post.CaptchaView
+import dev.stan.yotsuba.ui.post.CaptchaState
+import dev.stan.yotsuba.ui.post.CaptchaStep
+import dev.stan.yotsuba.ui.post.Captchas
 import dev.stan.yotsuba.ui.post.PostNotice
 import dev.stan.yotsuba.ui.post.PostState
 import dev.stan.yotsuba.ui.post.PostStep
@@ -27,6 +28,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -35,13 +37,10 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
 
 /** From a solved captcha to a post in the thread, with a scripted 4chan. */
 class PostTest {
-    @get:Rule val compose = createComposeRule()
-
     private val dir = testDir()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val web = FakeWeb()
@@ -105,9 +104,8 @@ class PostTest {
         val state = model.until { it.notice != null }
         assertEquals(PostNotice.Refused("Error: You seem to have mistyped the CAPTCHA."), state.notice)
         assertEquals(PostStep.WRITING, state.step)
-        // That captcha is used up, so a new one is on its way.
+        // That captcha is used up.
         assertNull(state.captcha)
-        assertEquals(1, state.round)
         assertEquals("Wax it", app.drafts.get("n", 100).comment)
         assertEquals(emptySet<Long>(), app.library.claimed("n", 100).first())
     }
@@ -127,30 +125,52 @@ class PostTest {
         assertEquals(PostNotice.Unclear, model.until { it.step == PostStep.WRITING && it.notice == PostNotice.Unclear }.notice)
     }
 
-    /** With a stand-in for 4chan's script that has the same parts, and takes two steps to solve. */
-    @Test fun theCaptchaPageTellsWhenItIsSolvedAndNotBefore() {
-        val answers = CopyOnWriteArrayList<Captcha?>()
-        val script = "data:text/javascript;base64," + Base64.encodeToString(STAND_IN.encodeToByteArray(), Base64.NO_WRAP)
-        compose.setContent { CaptchaView(script, "n", 100, round = 0) { answers += it } }
-        compose.waitUntil(20_000) { answers.size >= 2 }
-        assertEquals(listOf(Captcha("n/100", "ab"), null), answers.take(2))
+    /** It is never put on a screen here, as that is where the user is while 4chan makes them wait. */
+    @Test fun aCaptchaRunsOnWithoutAScreenAndTellsHowFarItIs() = runBlocking {
+        val captchas = Captchas()
+        val seen = CopyOnWriteArrayList<CaptchaState>()
+        // Loading takes as long as it does when Cloudflare has its box in the way.
+        val script = captchaStandIn(waitMs = 3000, solvedMs = 3000, loadMs = 11_000)
+        onMain { captchas.open(testApp, script, "n", 100, lightColorScheme(), dark = false) }
+        val page = captchas.pages.value.single()
+        val watching = scope.launch { page.state.collect { seen += it } }
+        withTimeout(40.seconds) { page.state.first { it.step == CaptchaStep.SOLVED } }
+        assertEquals(page, captchas.asked.first())
+        withTimeout(20.seconds) { page.state.first { it.step == CaptchaStep.READY } }
+        watching.cancel()
+
+        val steps = seen.map { it.step }.fold(emptyList<CaptchaStep>()) { all, step -> if (all.lastOrNull() == step) all else all + step }
+        assertEquals(
+            listOf(
+                CaptchaStep.UNTOUCHED, CaptchaStep.LOADING, CaptchaStep.CHECK, CaptchaStep.WAITING,
+                CaptchaStep.READY, CaptchaStep.OPEN, CaptchaStep.SOLVED, CaptchaStep.READY,
+            ),
+            steps,
+        )
+        assertEquals(listOf(Captcha("n/100", "ab")), seen.mapNotNull { it.answer }.distinct())
+        val waiting = seen.filter { it.step == CaptchaStep.WAITING }
+        assertTrue("counts down: $waiting", waiting.size >= 2 && waiting.zipWithNext().all { (a, b) -> a.secondsLeft > b.secondsLeft })
+        assertEquals(setOf(waiting.first().secondsLeft), waiting.map { it.wait }.toSet())
+        onMain { captchas.drop(page) }
+        assertNull(captchas.asked.first())
+    }
+
+    @Test fun onlyACaptchaThatWasAskedForIsKept() = runBlocking {
+        val captchas = Captchas()
+        onMain { captchas.open(testApp, captchaStandIn(waitMs = 30_000, solvedMs = 1000), "n", 100, lightColorScheme(), dark = false) }
+        val asked = captchas.pages.value.single()
+        withTimeout(20.seconds) { asked.state.first { it.step == CaptchaStep.WAITING } }
+        onMain { captchas.open(testApp, "data:text/javascript,", "n", 0, lightColorScheme(), dark = false) }
+        val untouched = captchas.pages.value.last()
+        onMain {
+            captchas.left(asked)
+            captchas.left(untouched)
+        }
+        assertEquals(listOf(asked), captchas.pages.value)
+        onMain { captchas.drop(asked) }
     }
 
     private companion object {
         const val SEND = "https://sys.4chan.org/n/post"
-
-        val STAND_IN = """
-            var TCaptcha = {
-              challengeIdNode: null, respNode: null, tasks: null, taskId: 0,
-              setErrorCb: function() {},
-              init: function(root, board, thread) {
-                var me = this;
-                me.challengeIdNode = {value: ''}; me.respNode = {value: ''};
-                setTimeout(function() { me.challengeIdNode.value = board + '/' + thread; me.tasks = [1, 2]; me.respNode.value = 'a'; }, 300);
-                setTimeout(function() { me.taskId = 2; me.respNode.value = 'ab'; }, 1200);
-                setTimeout(function() { me.challengeIdNode.value = ''; }, 2400);
-              }
-            };
-        """.trimIndent()
     }
 }

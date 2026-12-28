@@ -34,6 +34,7 @@ The list for 2.x, with everything finished and dropped up to 2.4.0, is in
 
 ## 3.2, 2026-12-28
 
+- [x] A captcha outlives the reply screen, with a bar that counts down on the other screens (3.2.1)
 - [x] Posting: replies and new threads, with 4chan's own captcha in a WebView. Decisions in
   [ADR-0006](docs/adr/0006-posting-with-4chans-own-captcha.md)
 - [x] A thread that opens like a page: the first post as a header, softer cards, and a button for

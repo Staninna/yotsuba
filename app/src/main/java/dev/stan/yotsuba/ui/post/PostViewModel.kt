@@ -64,8 +64,6 @@ data class PostState(
     val script: String? = null,
     val scriptError: NetworkError? = null,
     val captcha: Captcha? = null,
-    /** Goes up when the captcha is used, as each is good for one try. */
-    val round: Int = 0,
     val posted: PostAnswer.Posted? = null,
 )
 
@@ -191,15 +189,15 @@ class PostViewModel(private val app: AppContainer, private val code: String, pri
     fun dismissNotice() = _state.update { it.copy(notice = null) }
 
     /**
-     * Sends the post. What has to happen once 4chan has it runs on the app's own scope: leaving
-     * this screen halfway must not lose whose post it was.
+     * Sends the post, which uses up the captcha whatever comes of it. What has to happen once 4chan
+     * has it runs on the app's own scope: leaving this screen halfway must not lose whose post it was.
      */
     fun send() {
         val now = _state.value
         val captcha = now.captcha ?: return
         if (now.step != PostStep.WRITING || problem() != null) return
         val draft = draft()
-        _state.update { it.copy(step = PostStep.SENDING, notice = null) }
+        _state.update { it.copy(step = PostStep.SENDING, notice = null, captcha = null) }
         val sending = app.scope.async {
             app.drafts.keep(draft)
             app.posting.send(draft, captcha).also { answer ->
@@ -224,7 +222,7 @@ class PostViewModel(private val app: AppContainer, private val code: String, pri
                 Log.w("PostViewModel", "Not sent", e)
                 PostNotice.NotSent(e.toNetworkError())
             }
-            _state.update { it.copy(step = PostStep.WRITING, notice = notice, captcha = null, round = it.round + 1) }
+            _state.update { it.copy(step = PostStep.WRITING, notice = notice) }
         }
     }
 

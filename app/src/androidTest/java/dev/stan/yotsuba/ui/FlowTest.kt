@@ -1,15 +1,21 @@
 package dev.stan.yotsuba.ui
 
 import android.Manifest
+import android.app.Activity
 import android.content.Intent
 import android.net.Uri
+import android.view.ViewGroup
+import android.webkit.WebView
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.TouchInjectionScope
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onFirst
@@ -19,8 +25,11 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.dp
+import androidx.core.view.descendants
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import dev.stan.yotsuba.AppContainer
 import dev.stan.yotsuba.FakeWeb
 import dev.stan.yotsuba.FakeWeb.Companion.post
@@ -266,6 +275,83 @@ class FlowTest {
         // This internet has no captcha, and without one nothing goes out.
         tap("Post")
         see("Solve the captcha first.")
+    }
+
+    /** 4chan can make someone wait a minute for a captcha. That minute is for reading on. */
+    @Test fun aCaptchaGoesOnWhileReadingAndTheWayBackIsOneTap() {
+        open()
+        tap("Bicycles")
+        see("Wax your chain")
+        askForCaptcha(waitMs = 15_000)
+        see("Captcha for /n/ in")
+        // With the captcha itself in sight there is nothing to tell.
+        tap("Reply")
+        see("Reply on /n/")
+        compose.waitUntilDoesNotExist(hasText("Captcha for /n/", substring = true), WAIT)
+        compose.waitUntilAtLeastOneExists(hasSetTextAction() and isFocused(), WAIT)
+        type("Oil is fine")
+        back()
+        see("Captcha for /n/ in")
+        back()
+        tap("Trains")
+        see("Late again")
+        see("Captcha for /n/ in")
+
+        compose.waitUntilAtLeastOneExists(hasText("Captcha solved. Post on /n/"), 60_000)
+        tap("Captcha solved. Post on /n/")
+        see("Solved. It is good for about two minutes.")
+        see("Oil is fine")
+        // The keyboard would cover what the user came back for.
+        compose.onAllNodes(hasSetTextAction() and isFocused()).assertCountEquals(0)
+        web.page("https://sys.4chan.org/n/post", """{"tid":100,"pid":102}""".encodeToByteArray())
+        web.thread("n", post(100, "Which chain lasts?", subject = "Bicycles"), post(102, "Oil is fine", op = 100))
+        tap("Post")
+        // On to the thread it is in, and not back to the one it was written over.
+        see("Which chain lasts?")
+        see("Oil is fine")
+        gone("Captcha solved. Post on /n/")
+        back()
+        see("Late again")
+    }
+
+    /** A notification about a watched thread, tapped during that minute, opens an activity of its own. */
+    @Test fun aCaptchaIsThereInEveryActivityAndShownInTheOneInFront() {
+        open()
+        tap("Bicycles")
+        see("Wax your chain")
+        askForCaptcha(waitMs = 60_000)
+        tap("Reply")
+        see("Reply on /n/")
+        activity!!.onActivity { it.startActivity(link("https://boards.4chan.org/n/thread/200")) }
+        see("Late again")
+        see("Captcha for /n/ in")
+        compose.onAllNodes(hasText("Captcha for /n/ in", substring = true) and hasClickAction()).onFirst().performClick()
+        see("Reply on /n/")
+        compose.waitUntil(WAIT) { inFront()?.showsAPage() == true }
+        val second = inFront()!!
+        second.finish()
+        compose.waitUntil(WAIT) { inFront().let { it != null && it !== second && it.showsAPage() } }
+        see("Reply on /n/")
+    }
+
+    private fun askForCaptcha(waitMs: Int) = activity!!.onActivity {
+        app.captchas.open(it, captchaStandIn(waitMs, solvedMs = 90_000), "n", 100, lightColorScheme(), dark = false)
+    }
+
+    private fun inFront(): Activity? {
+        var front: Activity? = null
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            front = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).firstOrNull()
+        }
+        return front
+    }
+
+    private fun Activity.showsAPage(): Boolean {
+        var shows = false
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            shows = (window.decorView as ViewGroup).descendants.any { it is WebView }
+        }
+        return shows
     }
 
     @Test fun aNewThreadStartsFromItsBoard() {

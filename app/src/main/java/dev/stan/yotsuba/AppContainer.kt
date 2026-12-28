@@ -36,6 +36,7 @@ import dev.stan.yotsuba.data.work.Notifications
 import dev.stan.yotsuba.data.work.WorkScheduler
 import dev.stan.yotsuba.domain.model.NetworkStatus
 import dev.stan.yotsuba.domain.model.phoneStorage
+import dev.stan.yotsuba.ui.post.Captchas
 import java.io.File
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
@@ -101,6 +102,7 @@ class AppContainer(
     )
     val library = Library(db.library(), imageboard, archive, vault, settings.settings)
     val drafts = Drafts(db.drafts(), File(context.cacheDir, "drafts"))
+    val captchas = Captchas()
 
     val cloud = CloudStore(cloudPreferences)
     val login = NextcloudLogin(cloudHttp)

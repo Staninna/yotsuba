@@ -4,7 +4,9 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
+import androidx.navigation.toRoute
 import dev.stan.yotsuba.domain.model.Draft
 import dev.stan.yotsuba.domain.model.MediaKind
 import dev.stan.yotsuba.domain.model.PostAnswer
@@ -94,13 +96,21 @@ class Nav(private val controller: NavHostController, private val catalog: Catalo
     fun reply(board: String, no: Long) = go(PostRoute(board, no))
     fun newThread(board: String) = go(PostRoute(board, Draft.NEW_THREAD))
 
-    /** The post is up: back to the thread it is in, or on to the one it started. */
-    fun posted(board: String, answer: PostAnswer.Posted, isThread: Boolean) {
-        if (isThread) {
-            controller.navigate(ThreadRoute(board, answer.threadNo)) { popUpTo<PostRoute> { inclusive = true } }
-        } else {
-            controller.previousBackStackEntry?.savedStateHandle?.set(POSTED, answer.postNo)
+    /** Back to a post that was left for a while. It may still be there, below what came after it. */
+    fun resume(board: String, no: Long) {
+        if (!controller.popBackStack(PostRoute(board, no), inclusive = false)) go(PostRoute(board, no))
+    }
+
+    /** The post is up: back to the thread it is in, or on to it when it was written from elsewhere. */
+    fun posted(board: String, answer: PostAnswer.Posted) {
+        val before = controller.previousBackStackEntry
+        val thread = before?.takeIf { it.destination.hasRoute<ThreadRoute>() }?.toRoute<ThreadRoute>()
+        if (thread != null && thread.board == board && thread.no == answer.threadNo) {
+            before.savedStateHandle[POSTED] = answer.postNo
             back()
+        } else {
+            val post = answer.postNo.takeIf { it != answer.threadNo }
+            controller.navigate(ThreadRoute(board, answer.threadNo, post)) { popUpTo<PostRoute> { inclusive = true } }
         }
     }
 

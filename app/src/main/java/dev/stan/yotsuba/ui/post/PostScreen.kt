@@ -56,6 +56,7 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -70,6 +71,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -104,6 +106,7 @@ import dev.stan.yotsuba.ui.components.VideoMarks
 import dev.stan.yotsuba.ui.components.errorText
 import dev.stan.yotsuba.ui.components.rememberHaptics
 import dev.stan.yotsuba.ui.components.say
+import dev.stan.yotsuba.ui.theme.LocalDarkTheme
 import dev.stan.yotsuba.ui.theme.LocalYotsubaColors
 import java.io.File
 import kotlinx.coroutines.launch
@@ -113,7 +116,7 @@ private val CardShape = RoundedCornerShape(24.dp)
 /** Writing a post: the words, a file, and 4chan's captcha at the end. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PostScreen(board: String, threadNo: Long) {
+fun PostScreen(board: String, threadNo: Long, captchas: Captchas) {
     val app = LocalApp.current
     val nav = LocalNav.current
     val haptics = rememberHaptics()
@@ -125,11 +128,35 @@ fun PostScreen(board: String, threadNo: Long) {
     val scroll = rememberScrollState()
     val isThread = threadNo == Draft.NEW_THREAD
     val writing = state.step == PostStep.WRITING
+    val pages by captchas.pages.collectAsStateWithLifecycle()
+    val captcha = pages.find { it.isFor(board, threadNo) }
 
     LaunchedEffect(state.posted) {
         state.posted?.let {
             haptics.confirm()
-            nav.posted(board, it, isThread)
+            nav.posted(board, it)
+        }
+    }
+
+    val context = LocalContext.current
+    val colors = MaterialTheme.colorScheme
+    val dark = LocalDarkTheme.current
+    LaunchedEffect(captcha, state.script, dark, writing) {
+        val script = state.script?.takeIf { writing } ?: return@LaunchedEffect
+        // One that is in use keeps its old colours: a new one would have to wait again.
+        val stale = captcha == null || captcha.dark != dark && captcha.state.value.step == CaptchaStep.UNTOUCHED
+        if (stale) captchas.open(context, script, board, threadNo, colors, dark)
+    }
+    LaunchedEffect(captcha) { captcha?.state?.collect { model.onCaptcha(it.answer) } }
+    DisposableEffect(captcha) { onDispose { captcha?.let(captchas::left) } }
+
+    val comment = remember { FocusRequester() }
+    LaunchedEffect(state.ready) {
+        when {
+            !state.ready -> {}
+            // Whoever comes back for the captcha should not find the keyboard over it.
+            captcha?.state?.value?.step?.needsUser == true -> scroll.scrollTo(scroll.maxValue)
+            else -> comment.requestFocus()
         }
     }
 
@@ -140,6 +167,7 @@ fun PostScreen(board: String, threadNo: Long) {
         focus.clearFocus()
         if (wrong == null) {
             model.send()
+            captcha?.let(captchas::drop)
         } else {
             haptics.reject()
             scope.launch { snackbar.say(wrong) }
@@ -170,11 +198,12 @@ fun PostScreen(board: String, threadNo: Long) {
             Progress(state.step)
             state.notice?.let { Notice(it, model::dismissNotice) }
             if (isThread) Field(model.subject, stringResource(R.string.post_subject), enabled = writing)
-            Comment(model, state, writing)
+            Comment(model, state, writing, comment)
             Marks(model, state.board, writing)
             if (state.board?.textOnly != true) Attachment(model, state, writing)
             NameAndOptions(model, writing)
-            CaptchaCard(model, state, board, threadNo)
+            // The last one went with the post, and only a post that failed needs another.
+            if (writing) CaptchaCard(captcha, state, onRetry = model::loadCaptcha)
         }
     }
 }
@@ -254,9 +283,7 @@ private fun Field(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Comment(model: PostViewModel, state: PostState, enabled: Boolean) {
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(state.ready) { if (state.ready) focus.requestFocus() }
+private fun Comment(model: PostViewModel, state: PostState, enabled: Boolean, focus: FocusRequester) {
     val green = LocalYotsubaColors.current.greentext
     val quote = LocalYotsubaColors.current.quotelink
     val max = state.board?.maxComment ?: 0
@@ -448,7 +475,7 @@ private fun NameAndOptions(model: PostViewModel, enabled: Boolean) {
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun CaptchaCard(model: PostViewModel, state: PostState, board: String, threadNo: Long) {
+private fun CaptchaCard(captcha: CaptchaPage?, state: PostState, onRetry: () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = CardShape, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(
@@ -464,11 +491,10 @@ private fun CaptchaCard(model: PostViewModel, state: PostState, board: String, t
                 )
             }
             when {
-                state.script != null ->
-                    CaptchaView(state.script, board, threadNo, state.round, model::onCaptcha)
+                captcha != null -> CaptchaView(captcha)
                 state.scriptError != null -> {
                     Text("${stringResource(R.string.post_captcha_failed)} ${errorText(state.scriptError)}")
-                    FilledTonalButton(onClick = model::loadCaptcha) { Text(stringResource(R.string.retry)) }
+                    FilledTonalButton(onClick = onRetry) { Text(stringResource(R.string.retry)) }
                 }
                 else -> LoadingIndicator(Modifier.padding(24.dp).size(48.dp))
             }

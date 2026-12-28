@@ -25,11 +25,13 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import dev.stan.yotsuba.ui.browse.BoardsScreen
 import dev.stan.yotsuba.ui.browse.CatalogScreen
 import dev.stan.yotsuba.ui.components.LocalAnimatedVisibilityScope
+import dev.stan.yotsuba.ui.components.LocalApp
 import dev.stan.yotsuba.ui.components.LocalSharedTransitionScope
 import dev.stan.yotsuba.ui.post.PostScreen
 import dev.stan.yotsuba.ui.settings.FiltersScreen
@@ -51,7 +53,9 @@ private typealias Transition = AnimatedContentTransitionScope<NavBackStackEntry>
 fun AppNavHost(arrivals: ReceiveChannel<Arrival>) {
     val controller = rememberNavController()
     val catalog = viewModel { CatalogOrder() }
+    val captchas = LocalApp.current.captchas
     val nav = remember(controller, catalog) { Nav(controller, catalog) }
+    val here by controller.currentBackStackEntryAsState()
     LaunchedEffect(nav, arrivals) { for (arrival in arrivals) nav.arrive(arrival) }
 
     val slide = MaterialTheme.motionScheme.fastEffectsSpec<IntOffset>()
@@ -65,42 +69,44 @@ fun AppNavHost(arrivals: ReceiveChannel<Arrival>) {
     fun Transition.withViewer() = initialState.isViewer || targetState.isViewer
 
     Surface(color = MaterialTheme.colorScheme.background) {
-        SharedTransitionLayout {
-            CompositionLocalProvider(LocalNav provides nav, LocalSharedTransitionScope provides this) {
-                NavHost(
-                    controller, startDestination = HomeRoute,
-                    enterTransition = { if (withViewer()) fadeIn(fade) else forward(targetState.side) },
-                    exitTransition = { if (withViewer()) fadeOut(fade) else away(targetState.side) },
-                    popEnterTransition = { if (withViewer()) fadeIn(fade) else forward(-1) },
-                    popExitTransition = { if (withViewer()) fadeOut(fade) else away(-1) },
-                ) {
-                    screen<HomeRoute> { HomeScreen(it.savedStateHandle) }
-                    screen<BoardsRoute> { BoardsScreen(PaddingValues(), onBack = nav::back) }
-                    screen<CatalogRoute> { entry ->
-                        val route = entry.toRoute<CatalogRoute>()
-                        CatalogScreen(route.board, route.search)
+        WithCaptchaBar(captchas, here.barPlace, onOpen = { nav.resume(it.board, it.threadNo) }) {
+            SharedTransitionLayout {
+                CompositionLocalProvider(LocalNav provides nav, LocalSharedTransitionScope provides this) {
+                    NavHost(
+                        controller, startDestination = HomeRoute,
+                        enterTransition = { if (withViewer()) fadeIn(fade) else forward(targetState.side) },
+                        exitTransition = { if (withViewer()) fadeOut(fade) else away(targetState.side) },
+                        popEnterTransition = { if (withViewer()) fadeIn(fade) else forward(-1) },
+                        popExitTransition = { if (withViewer()) fadeOut(fade) else away(-1) },
+                    ) {
+                        screen<HomeRoute> { HomeScreen(it.savedStateHandle) }
+                        screen<BoardsRoute> { BoardsScreen(PaddingValues(), onBack = nav::back) }
+                        screen<CatalogRoute> { entry ->
+                            val route = entry.toRoute<CatalogRoute>()
+                            CatalogScreen(route.board, route.search)
+                        }
+                        screen<ThreadRoute> { entry ->
+                            val route = entry.toRoute<ThreadRoute>()
+                            val last by entry.savedStateHandle.getStateFlow<String?>(Nav.LAST_VIEWED, null).collectAsStateWithLifecycle()
+                            val posted by entry.savedStateHandle.getStateFlow<Long?>(Nav.POSTED, null).collectAsStateWithLifecycle()
+                            ThreadScreen(
+                                route.board, route.no, route.post, last?.toLongOrNull(), posted,
+                                onLastViewedUsed = { entry.savedStateHandle[Nav.LAST_VIEWED] = null },
+                                onPostedUsed = { entry.savedStateHandle[Nav.POSTED] = null },
+                            )
+                        }
+                        fullScreen<PostRoute> { entry ->
+                            val route = entry.toRoute<PostRoute>()
+                            PostScreen(route.board, route.no, captchas)
+                        }
+                        fullScreen<ThreadViewerRoute> { ThreadViewerScreen(it.toRoute()) }
+                        fullScreen<VaultViewerRoute> { VaultViewerScreen(it.toRoute()) }
+                        screen<TrashRoute> { TrashScreen() }
+                        screen<SettingsRoute> { SettingsScreen() }
+                        screen<FiltersRoute> { FiltersScreen() }
+                        screen<HiddenThreadsRoute> { HiddenThreadsScreen() }
+                        screen<NextcloudRoute> { NextcloudScreen() }
                     }
-                    screen<ThreadRoute> { entry ->
-                        val route = entry.toRoute<ThreadRoute>()
-                        val last by entry.savedStateHandle.getStateFlow<String?>(Nav.LAST_VIEWED, null).collectAsStateWithLifecycle()
-                        val posted by entry.savedStateHandle.getStateFlow<Long?>(Nav.POSTED, null).collectAsStateWithLifecycle()
-                        ThreadScreen(
-                            route.board, route.no, route.post, last?.toLongOrNull(), posted,
-                            onLastViewedUsed = { entry.savedStateHandle[Nav.LAST_VIEWED] = null },
-                            onPostedUsed = { entry.savedStateHandle[Nav.POSTED] = null },
-                        )
-                    }
-                    screen<PostRoute> { entry ->
-                        val route = entry.toRoute<PostRoute>()
-                        PostScreen(route.board, route.no)
-                    }
-                    screen<ThreadViewerRoute> { ThreadViewerScreen(it.toRoute()) }
-                    screen<VaultViewerRoute> { VaultViewerScreen(it.toRoute()) }
-                    screen<TrashRoute> { TrashScreen() }
-                    screen<SettingsRoute> { SettingsScreen() }
-                    screen<FiltersRoute> { FiltersScreen() }
-                    screen<HiddenThreadsRoute> { HiddenThreadsScreen() }
-                    screen<NextcloudRoute> { NextcloudScreen() }
                 }
             }
         }
@@ -108,7 +114,18 @@ fun AppNavHost(arrivals: ReceiveChannel<Arrival>) {
 }
 
 private inline fun <reified T : Any> NavGraphBuilder.screen(crossinline content: @Composable (NavBackStackEntry) -> Unit) =
+    fullScreen<T> { entry -> BelowCaptchaBar { content(entry) } }
+
+/** A screen that the captcha bar leaves alone, or lies on top of. */
+private inline fun <reified T : Any> NavGraphBuilder.fullScreen(crossinline content: @Composable (NavBackStackEntry) -> Unit) =
     composable<T> { entry -> CompositionLocalProvider(LocalAnimatedVisibilityScope provides this) { content(entry) } }
+
+private val NavBackStackEntry?.barPlace: BarPlace
+    get() = when {
+        this == null || isViewer -> BarPlace.VIEWER
+        destination.hasRoute<PostRoute>() -> BarPlace.POST
+        else -> BarPlace.SCREEN
+    }
 
 private val NavBackStackEntry.isViewer: Boolean
     get() = destination.hasRoute<ThreadViewerRoute>() || destination.hasRoute<VaultViewerRoute>()

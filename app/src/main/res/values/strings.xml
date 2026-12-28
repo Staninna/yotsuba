@@ -145,6 +145,13 @@
     <string name="post_captcha">Captcha</string>
     <string name="post_captcha_ready">Solved. It is good for about two minutes.</string>
     <string name="post_captcha_failed">4chan\'s captcha did not load.</string>
+    <string name="captcha_loading">Captcha for /%1$s/ is loading</string>
+    <string name="captcha_check">Check your captcha for /%1$s/</string>
+    <string name="captcha_waiting">Captcha for /%1$s/ in %2$d s</string>
+    <string name="captcha_ready">Get your captcha for /%1$s/</string>
+    <string name="captcha_open">Solve your captcha for /%1$s/</string>
+    <string name="captcha_solved">Captcha solved. Post on /%1$s/</string>
+    <string name="captcha_drop">Drop this captcha</string>
     <string name="post_sending">Sending…</string>
     <string name="post_waiting">Posted. Waiting for 4chan to show it…</string>
     <string name="post_not_sent">Not sent. %1$s</string>

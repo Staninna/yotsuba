@@ -29,6 +29,8 @@ Why things are the way they are: [`docs/adr/`](docs/adr/).
   was saved from it. Its files are separate.
 - **Draft**: what the user wrote and has not sent, one for each thread and one new thread for each
   board. Its file is a copy in the cache, which Android may take.
+- **Captcha bar**: what the other screens show of a captcha that was asked for: the wait that 4chan
+  sets, or that it is the user's turn. The captcha belongs to the app, not to the reply screen.
 - **Unclear**: 4chan gave no answer that says yes or no, so the post may be there. The app never
   sends it again by itself.
 - **Claimed post**: one that reads "You", because it was posted here or marked by hand.
