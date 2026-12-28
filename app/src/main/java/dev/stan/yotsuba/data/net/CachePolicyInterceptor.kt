@@ -15,7 +15,8 @@ class CachePolicyInterceptor : Interceptor {
         val policy = when {
             path.endsWith("/boards.json") -> "public, max-age=86400"
             path.endsWith("/catalog.json") -> "public, max-age=10"
-            path.contains("/thread/") -> "no-cache"
+            // Asked about every time. Not "no-cache": OkHttp would then not even give it out offline.
+            path.contains("/thread/") -> "public, max-age=0"
             else -> return response
         }
         return response.newBuilder()

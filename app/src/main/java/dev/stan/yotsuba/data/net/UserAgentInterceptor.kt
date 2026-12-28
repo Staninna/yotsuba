@@ -1,7 +1,14 @@
 package dev.stan.yotsuba.data.net
 
+import dev.stan.yotsuba.BuildConfig
 import okhttp3.Interceptor
 import okhttp3.Response
+
+/**
+ * What the app calls itself everywhere. Without the repository's address: that would put its
+ * owner's name in every request.
+ */
+const val USER_AGENT = "Yotsuba/${BuildConfig.VERSION_NAME}"
 
 /**
  * Identifies the app to the 4chan API and boards hosts, as their API rules ask, in place of

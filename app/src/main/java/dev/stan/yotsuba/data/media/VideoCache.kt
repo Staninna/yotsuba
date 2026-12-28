@@ -14,11 +14,12 @@ import androidx.media3.datasource.cache.CacheWriter
 import androidx.media3.datasource.cache.ContentMetadata
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
+import dev.stan.yotsuba.data.net.USER_AGENT
 import java.io.File
 
 /**
- * The one disk cache every video plays through, so a clip fetched ahead, or watched once,
- * comes off disk. media3 allows one [SimpleCache] per directory per process, hence the
+ * The one disk cache every video and every sound post plays through, so a clip fetched ahead,
+ * or watched once, comes off disk. media3 allows one [SimpleCache] per directory per process, hence the
  * process-wide object rather than a per-player instance.
  */
 @OptIn(UnstableApi::class)
@@ -35,7 +36,8 @@ object VideoCache {
 
     private fun cacheFactory(context: Context) = CacheDataSource.Factory()
         .setCache(cache(context))
-        .setUpstreamDataSourceFactory(DefaultHttpDataSource.Factory())
+        // Under Android's own name catbox, where most sound posts keep their sound, hangs up without a word.
+        .setUpstreamDataSourceFactory(DefaultHttpDataSource.Factory().setUserAgent(USER_AGENT))
         .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
 
     /** What a player reads through: a `file://` URI straight, http through the cache. */

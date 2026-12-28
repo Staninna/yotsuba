@@ -53,8 +53,8 @@ class FourChanApi(private val client: OkHttpClient, private val baseUrl: String 
 
     companion object {
         /**
-         * The one client for 4chan, the archives and Coil. Its cache is 10 MB and
-         * holds API JSON only; pictures and videos have their own.
+         * The one client for 4chan and the archives. Its cache is 10 MB and holds API JSON
+         * only; pictures go through a copy of this client without it, videos through media3.
          */
         fun client(cacheDir: File, userAgent: String, isOffline: () -> Boolean, cookies: CookieJar = InMemoryCookieJar()): OkHttpClient =
             OkHttpClient.Builder()

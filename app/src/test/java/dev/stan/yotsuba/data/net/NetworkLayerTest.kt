@@ -83,20 +83,23 @@ class NetworkLayerTest {
         answer("""{"posts":[]}""", 200, "Cache-Control", "max-age=5", "Last-Modified", date)
         answer("", 304)
         val client = client()
-        client.get("/g/thread/1.json") { assertEquals("no-cache", it.header("Cache-Control")) }
+        client.get("/g/thread/1.json") { assertEquals("public, max-age=0", it.header("Cache-Control")) }
         client.get("/g/thread/1.json") { assertEquals(200, it.code) }
         assertNull(server.takeRequest().headers["If-Modified-Since"])
         assertEquals(date, server.takeRequest().headers["If-Modified-Since"])
     }
 
     @Test fun `offline serves what the cache has, whatever its age`() {
-        answer("""{"posts":[{"no":1,"time":1}]}""", 200, "Cache-Control", "max-age=5")
+        val paths = listOf("/boards.json", "/g/catalog.json", "/g/thread/1.json")
         val client = client()
-        client.get("/g/catalog.json") { }
+        paths.forEach { path ->
+            answer("""{"posts":[{"no":1,"time":1}]}""", 200, "Cache-Control", "max-age=5")
+            client.get(path) { it.body.string() }
+        }
         offline = true
-        client.get("/g/catalog.json") { assertTrue(it.body.string().contains("\"no\":1")) }
+        paths.forEach { path -> client.get(path) { assertTrue("$path: ${it.code}", it.body.string().contains("\"no\":1")) } }
         client.get("/a/catalog.json") { assertEquals(504, it.code) }
-        assertEquals(1, server.requestCount)
+        assertEquals(paths.size, server.requestCount)
     }
 
     @Test fun `the rate limiter spaces requests to its host and no other`() {
