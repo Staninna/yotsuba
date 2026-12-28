@@ -31,6 +31,7 @@ import dev.stan.yotsuba.ui.browse.BoardsScreen
 import dev.stan.yotsuba.ui.browse.CatalogScreen
 import dev.stan.yotsuba.ui.components.LocalAnimatedVisibilityScope
 import dev.stan.yotsuba.ui.components.LocalSharedTransitionScope
+import dev.stan.yotsuba.ui.post.PostScreen
 import dev.stan.yotsuba.ui.settings.FiltersScreen
 import dev.stan.yotsuba.ui.settings.HiddenThreadsScreen
 import dev.stan.yotsuba.ui.settings.NextcloudScreen
@@ -82,10 +83,16 @@ fun AppNavHost(arrivals: ReceiveChannel<Arrival>) {
                     screen<ThreadRoute> { entry ->
                         val route = entry.toRoute<ThreadRoute>()
                         val last by entry.savedStateHandle.getStateFlow<String?>(Nav.LAST_VIEWED, null).collectAsStateWithLifecycle()
+                        val posted by entry.savedStateHandle.getStateFlow<Long?>(Nav.POSTED, null).collectAsStateWithLifecycle()
                         ThreadScreen(
-                            route.board, route.no, route.post, last?.toLongOrNull(),
+                            route.board, route.no, route.post, last?.toLongOrNull(), posted,
                             onLastViewedUsed = { entry.savedStateHandle[Nav.LAST_VIEWED] = null },
+                            onPostedUsed = { entry.savedStateHandle[Nav.POSTED] = null },
                         )
+                    }
+                    screen<PostRoute> { entry ->
+                        val route = entry.toRoute<PostRoute>()
+                        PostScreen(route.board, route.no)
                     }
                     screen<ThreadViewerRoute> { ThreadViewerScreen(it.toRoute()) }
                     screen<VaultViewerRoute> { VaultViewerScreen(it.toRoute()) }

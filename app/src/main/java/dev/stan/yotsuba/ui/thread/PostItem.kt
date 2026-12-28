@@ -6,6 +6,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -34,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -103,16 +105,9 @@ data class PostDisplay(
     val shared: Boolean = false,
 )
 
-/** One post, flat on the page: a line of who and when, the picture, the words, who answered. */
+/** What a finger or a screen reader can do with a post as a whole. */
 @Composable
-fun PostItem(
-    post: ThreadPost,
-    ui: PostUiState,
-    display: PostDisplay,
-    actions: PostActions,
-    modifier: Modifier = Modifier,
-    highlight: String? = null,
-) {
+internal fun Modifier.postGestures(post: ThreadPost, actions: PostActions): Modifier {
     val onHold = actions.onHold
     val onTap = actions.onTap
     val moreLabel = stringResource(R.string.post_actions)
@@ -126,14 +121,30 @@ fun PostItem(
     val spoken = if (onHold == null) Modifier else Modifier.semantics {
         customActions = listOf(CustomAccessibilityAction(moreLabel) { onHold(post); true })
     }
+    return this.then(gestures).then(spoken)
+}
+
+private val CardShape = RoundedCornerShape(20.dp)
+
+/** One post: a line of who and when, the picture, the words, who answered. A [card] lies on the page, others are flat. */
+@Composable
+fun PostItem(
+    post: ThreadPost,
+    ui: PostUiState,
+    display: PostDisplay,
+    actions: PostActions,
+    modifier: Modifier = Modifier,
+    highlight: String? = null,
+    card: Boolean = false,
+) {
     Column(
         modifier
             .fillMaxWidth()
-            .background(postColor(post, ui, display.highlightGets))
-            .then(gestures)
-            .then(spoken)
+            .then(if (card) Modifier.padding(horizontal = 8.dp, vertical = 3.dp) else Modifier)
+            .background(postColor(post, ui, display.highlightGets, card), if (card) CardShape else RectangleShape)
+            .postGestures(post, actions)
             .then(if (ui.faded) Modifier.alpha(0.4f) else Modifier)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = if (card) 14.dp else 12.dp, vertical = if (card) 12.dp else 8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         PostHeader(post, ui, display.board, actions)
@@ -142,44 +153,53 @@ fun PostItem(
         }
         when (val media = post.media) {
             is PostMedia.Present -> PostPicture(post, media.item, ui, display, actions)
-            is PostMedia.Deleted -> Text(
-                stringResource(R.string.file_deleted, media.displayName),
-                style = postTypography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            is PostMedia.Deleted -> DeletedFile(media)
             null -> {}
         }
-        if (post.body.segments.isNotEmpty()) {
-            PostBody(
-                body = post.body,
-                revealed = ui.revealedSpoilerIds,
-                revealAll = display.revealAll,
-                onTap = { actions.onBodyTap(post, it) },
-                onHold = actions.onBodyHold?.let { hold -> { tap -> hold(post, tap) } },
-                highlight = highlight,
-                quoteLabels = display.quoteLabels,
-            )
-        }
-        if (ui.backlinks.isNotEmpty() && actions.onReplyTap != null) Replies(ui.backlinks, actions.onReplyTap, actions.onReplyHold)
+        PostWords(post, ui, display, actions, highlight)
     }
 }
 
 @Composable
-private fun postColor(post: ThreadPost, ui: PostUiState, highlightGets: Boolean): Color {
+internal fun DeletedFile(media: PostMedia.Deleted) = Text(
+    stringResource(R.string.file_deleted, media.displayName),
+    style = postTypography.labelMedium,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+)
+
+/** What was said, and the numbers of who answered. */
+@Composable
+internal fun PostWords(post: ThreadPost, ui: PostUiState, display: PostDisplay, actions: PostActions, highlight: String?) {
+    if (post.body.segments.isNotEmpty()) {
+        PostBody(
+            body = post.body,
+            revealed = ui.revealedSpoilerIds,
+            revealAll = display.revealAll,
+            onTap = { actions.onBodyTap(post, it) },
+            onHold = actions.onBodyHold?.let { hold -> { tap -> hold(post, tap) } },
+            highlight = highlight,
+            quoteLabels = display.quoteLabels,
+        )
+    }
+    if (ui.backlinks.isNotEmpty() && actions.onReplyTap != null) Replies(ui.backlinks, actions.onReplyTap, actions.onReplyHold)
+}
+
+@Composable
+internal fun postColor(post: ThreadPost, ui: PostUiState, highlightGets: Boolean, card: Boolean): Color {
     val scheme = MaterialTheme.colorScheme
     val repeats = if (highlightGets) repeatingTail(post.no) else 1
+    val ground = if (card) scheme.surfaceContainerLow else scheme.surface
     return when {
         // A tint and not the container color, which is light in some dark themes: a post has
         // links, names and quotes in colors of their own that have to stay readable on it.
-        ui.highlighted -> scheme.tertiary.copy(alpha = 0.25f).compositeOver(scheme.surface)
-        repeats >= 2 -> scheme.tertiary.copy(alpha = (0.08f * (repeats - 1)).coerceAtMost(0.4f)).compositeOver(scheme.surface)
-        post.isOp -> scheme.surfaceContainerLow
-        else -> scheme.surface
+        ui.highlighted -> scheme.tertiary.copy(alpha = 0.25f).compositeOver(ground)
+        repeats >= 2 -> scheme.tertiary.copy(alpha = (0.08f * (repeats - 1)).coerceAtMost(0.4f)).compositeOver(ground)
+        else -> ground
     }
 }
 
 @Composable
-private fun PostHeader(post: ThreadPost, ui: PostUiState, board: Board?, actions: PostActions) {
+internal fun PostHeader(post: ThreadPost, ui: PostUiState, board: Board?, actions: PostActions) {
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         PostAuthor(post, ui, board, actions, Modifier.weight(1f))
@@ -273,18 +293,13 @@ private const val FULL_PICTURE_BYTES = 8L * 1024 * 1024
  */
 @Composable
 private fun PostPicture(post: ThreadPost, media: MediaItem, ui: PostUiState, display: PostDisplay, actions: PostActions) {
-    val spoilered = media.spoiler && !display.revealAll && !ui.imageSpoilerRevealed
-    val cheap = display.fullPictures && media.sizeBytes <= FULL_PICTURE_BYTES
-    val whole = !media.isAnimated && !spoilered && (cheap || ui.copy?.path != null || ui.imageExpanded)
+    val whole = media.showsWhole(ui, display)
     val height = when {
         ui.imageExpanded -> EXPANDED_HEIGHT
         whole -> MAX_HEIGHT
         else -> THUMBNAIL_HEIGHT
     }
-    val ratio = if (media.width > 0 && media.height > 0) (media.width.toFloat() / media.height).coerceIn(0.2f, 5f) else 1f
-    val description = stringResource(R.string.media_description, media.displayName, media.width, media.height)
-    val saveLabel = stringResource(R.string.save_to_vault)
-    val onHold = actions.onMediaHold
+    val ratio = media.ratio
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Box(
             Modifier
@@ -293,42 +308,83 @@ private fun PostPicture(post: ThreadPost, media: MediaItem, ui: PostUiState, dis
                 .aspectRatio(ratio)
                 .then(if (display.shared) Modifier.sharedMedia(media.thumbnailUrl) else Modifier)
                 .clip(RoundedCornerShape(12.dp))
-                .combinedClickable(
-                    onClick = { actions.onMediaTap(post) },
-                    onLongClick = onHold?.let { hold -> { hold(post) } },
-                )
-                .then(
-                    if (onHold == null) Modifier else Modifier.semantics {
-                        customActions = listOf(CustomAccessibilityAction(saveLabel) { onHold(post); true })
-                    },
-                ),
+                .mediaGestures(post, actions),
         ) {
             // The preview of a file that is on Nextcloud outlives 4chan's thumbnail.
-            Thumbnail(ui.copy?.preview?.let(::File) ?: media.thumbnailUrl, description, Modifier.fillMaxSize(), spoilered, ContentScale.Fit)
-            if (whole) {
-                AsyncImage(
-                    model = remember(ui.copy?.path, media.fullUrl) { ui.copy?.path?.let(::File) ?: media.fullUrl },
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-            when {
-                spoilered -> {}
-                media.isVideo -> VideoMarks(sound = media.soundUrl != null)
-                media.isAnimated -> MediaLabel("GIF", Modifier.align(Alignment.BottomStart))
-                media.soundUrl != null -> MediaLabel(stringResource(R.string.sound_post), Modifier.align(Alignment.BottomStart))
-            }
-            ui.save?.let { SaveMark(it, Modifier.align(Alignment.TopEnd)) }
+            Thumbnail(media.small(ui), media.description(), Modifier.fillMaxSize(), media.covered(ui, display), ContentScale.Fit)
+            if (whole) FullPicture(media, ui)
+            PictureMarks(media, ui, media.covered(ui, display))
         }
-        Text(
-            "${media.displayName} · ${FileSize.format(media.sizeBytes)} · ${media.width}×${media.height}",
-            style = postTypography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-        )
+        FileLine(media)
     }
 }
+
+/** Behind its cover until someone asks. */
+internal fun MediaItem.covered(ui: PostUiState, display: PostDisplay): Boolean =
+    spoiler && !display.revealAll && !ui.imageSpoilerRevealed
+
+/** The picture itself rather than a small version of it. */
+internal fun MediaItem.showsWhole(ui: PostUiState, display: PostDisplay): Boolean {
+    val cheap = display.fullPictures && sizeBytes <= FULL_PICTURE_BYTES
+    return !isAnimated && !covered(ui, display) && (cheap || ui.copy?.path != null || ui.imageExpanded)
+}
+
+internal val MediaItem.ratio: Float
+    get() = if (width > 0 && height > 0) (width.toFloat() / height).coerceIn(0.2f, 5f) else 1f
+
+internal fun MediaItem.small(ui: PostUiState): Any? = ui.copy?.preview?.let(::File) ?: thumbnailUrl
+
+@Composable
+internal fun MediaItem.description(): String = stringResource(R.string.media_description, displayName, width, height)
+
+@Composable
+internal fun Modifier.mediaGestures(post: ThreadPost, actions: PostActions): Modifier {
+    val saveLabel = stringResource(R.string.save_to_vault)
+    val onHold = actions.onMediaHold
+    return this
+        .combinedClickable(
+            onClick = { actions.onMediaTap(post) },
+            onLongClick = onHold?.let { hold -> { hold(post) } },
+        )
+        .then(
+            if (onHold == null) Modifier else Modifier.semantics {
+                customActions = listOf(CustomAccessibilityAction(saveLabel) { onHold(post); true })
+            },
+        )
+}
+
+@Composable
+internal fun FullPicture(media: MediaItem, ui: PostUiState) = AsyncImage(
+    model = remember(ui.copy?.path, media.fullUrl) { ui.copy?.path?.let(::File) ?: media.fullUrl },
+    contentDescription = null,
+    contentScale = ContentScale.Fit,
+    modifier = Modifier.fillMaxSize(),
+)
+
+@Composable
+internal fun BoxScope.PictureMarks(media: MediaItem, ui: PostUiState, covered: Boolean) {
+    when {
+        covered -> {}
+        media.isVideo -> VideoMarks(sound = media.soundUrl != null)
+        media.isAnimated -> MediaLabel("GIF", Modifier.align(Alignment.BottomStart))
+        media.soundUrl != null -> MediaLabel(stringResource(R.string.sound_post), Modifier.align(Alignment.BottomStart))
+    }
+    ui.save?.let { SaveMark(it, Modifier.align(Alignment.TopEnd)) }
+}
+
+@Composable
+internal fun FileLine(media: MediaItem) = Text(
+    listOfNotNull(
+        media.displayName,
+        FileSize.format(media.sizeBytes),
+        // 4chan calls a PDF one pixel wide.
+        "${media.width}×${media.height}".takeIf { media.width > 1 },
+    ).joinToString(" · "),
+    style = postTypography.labelSmall,
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    maxLines = 1,
+    overflow = TextOverflow.MiddleEllipsis,
+)
 
 /** The numbers of the posts that answer this one; each is a quote link. */
 @OptIn(ExperimentalLayoutApi::class)

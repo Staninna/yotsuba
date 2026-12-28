@@ -2,11 +2,13 @@ package dev.stan.yotsuba
 
 import android.app.Application
 import android.content.Context
+import android.webkit.WebSettings
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import coil3.SingletonImageLoader
+import dev.stan.yotsuba.data.Drafts
 import dev.stan.yotsuba.data.Imageboard
 import dev.stan.yotsuba.data.Library
 import dev.stan.yotsuba.data.SettingsStore
@@ -23,7 +25,9 @@ import dev.stan.yotsuba.data.net.Connectivity
 import dev.stan.yotsuba.data.net.FourChanApi
 import dev.stan.yotsuba.data.net.LinkPreview
 import dev.stan.yotsuba.data.net.NetworkMonitor
+import dev.stan.yotsuba.data.net.Posting
 import dev.stan.yotsuba.data.net.USER_AGENT
+import dev.stan.yotsuba.data.net.WebViewCookies
 import dev.stan.yotsuba.data.vault.LegacyImport
 import dev.stan.yotsuba.data.vault.ThreadArchive
 import dev.stan.yotsuba.data.vault.Vault
@@ -66,6 +70,7 @@ class AppContainer(
     cloudPreferences: DataStore<Preferences> = context.preferences("cloud"),
     vaultDir: File = File(context.filesDir, "vault"),
     cloudHttp: OkHttpClient = NextcloudLogin.client(USER_AGENT),
+    val posting: Posting = Posting(Posting.client(WebViewCookies()), userAgent = { WebSettings.getDefaultUserAgent(context) }),
 ) {
     /** Lives as long as the process: saves and marks must outlive the screen that asked for them. */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -95,6 +100,7 @@ class AppContainer(
         scheduleFetch = { work.fetchSaves() },
     )
     val library = Library(db.library(), imageboard, archive, vault, settings.settings)
+    val drafts = Drafts(db.drafts(), File(context.cacheDir, "drafts"))
 
     val cloud = CloudStore(cloudPreferences)
     val login = NextcloudLogin(cloudHttp)

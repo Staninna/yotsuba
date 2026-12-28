@@ -4,8 +4,8 @@ A 4chan browser for Android with an encrypted vault.
 
 Yotsuba reads boards, catalogs and threads, tells you about new replies in the threads you watch,
 and keeps the pictures, videos and conversations you want in a private vault. It can hold an
-encrypted copy of that vault on your own Nextcloud. No account, no ads, no analytics. It only reads:
-you can't post with it.
+encrypted copy of that vault on your own Nextcloud. You can reply and start threads with it. No
+account, no ads, no analytics.
 
 **Download:** the latest APK is on the
 [releases page](https://github.com/Staninna/yotsuba/releases/latest). To get updates, add
@@ -39,6 +39,16 @@ Filters hide, stub or fade posts by text or regex, on subject, comment, name, tr
 ID or file name, for one board or all of them.
 
 App lock asks for your phone's own unlock when you open the app.
+
+## Posting
+
+Reply from the button in a thread, or tap a post's number to quote it. New threads start from the
+button on a board. Attach a file from your phone or from your vault. A photo is sent without its
+location and camera details, and a picture 4chan would refuse becomes a JPEG that fits.
+
+4chan's own captcha sits at the bottom of the page and you solve it there. What you wrote is kept
+until it is posted, also when you leave. A thread you post in is watched from then on, unless you
+switch that off, and your posts read "You". There is no support for a 4chan Pass.
 
 ## The vault and Nextcloud
 
@@ -74,7 +84,8 @@ something goes wrong halfway, run it again and it carries on.
 
 ## Who receives your data
 
-4chan, for everything ordinary. Beyond that:
+4chan, for everything ordinary. When you post, that includes its captcha page, which runs 4chan's own
+script. That page can ask Cloudflare or hCaptcha to check that you are human. Beyond that:
 
 - The archives listed above, when a thread is gone from 4chan and one of them covers its board.
 - Your own Nextcloud, once you connect it. It sees encrypted files, their sizes and when they

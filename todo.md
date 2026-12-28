@@ -2,19 +2,13 @@
 
 Open work first; everything finished lives under `# Done` at the bottom.
 
-## 3.2
-
-- [ ] Posting: replies and new threads, with the captcha. No 4chan Pass, the owner has none. Own posts
-  land in `claimed_posts`, so they read "You" without marking them
-- [ ] A thread that opens like a page: the first post as a large header, softer cards, and a button
-  for what is new
-
 ## Later
 
 - [ ] Playback speed and frame stepping for video
 - [ ] Albums in the vault, carried by the sync
 - [ ] Search old threads in the archives
 - [ ] Saved searches that watch a board for new threads
+- [ ] Read a PDF in the viewer. It says the picture can't be loaded; the vault shows the first page
 
 ## Ideas
 
@@ -25,6 +19,7 @@ Open work first; everything finished lives under `# Done` at the bottom.
 - [ ] The app lock is tested up to the phone's own prompt. The emulator has no screen lock set
 - [ ] Picture-in-picture, the share sheet, the file pickers and the browser login leave the app and
   are checked by hand only
+- [ ] A real post. The tests go up to a solved captcha, which only a person can do
 
 ## Repo
 
@@ -36,6 +31,14 @@ Open work first; everything finished lives under `# Done` at the bottom.
 
 The list for 2.x, with everything finished and dropped up to 2.4.0, is in
 [docs/todo-2.x.md](docs/todo-2.x.md).
+
+## 3.2, 2026-12-28
+
+- [x] Posting: replies and new threads, with 4chan's own captcha in a WebView. Decisions in
+  [ADR-0006](docs/adr/0006-posting-with-4chans-own-captcha.md)
+- [x] A thread that opens like a page: the first post as a header, softer cards, and a button for
+  what is new
+- [x] Dropped: 4chan Pass, deleting own posts, board flags and drawings. Nobody here uses them
 
 ## 3.1, 2026-12-28
 

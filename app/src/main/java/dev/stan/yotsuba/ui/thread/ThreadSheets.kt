@@ -26,17 +26,20 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Reply
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FilterList
+import androidx.compose.material.icons.rounded.FormatQuote
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PersonOff
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Tag
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Checkbox
@@ -97,6 +100,8 @@ fun PostSheet(
     post: ThreadPost,
     mine: Boolean,
     canFilterById: Boolean,
+    /** Null where nobody can reply any more. */
+    onReply: ((withText: Boolean) -> Unit)?,
     onCopy: (String) -> Unit,
     onShare: () -> Unit,
     onSave: () -> Unit,
@@ -105,6 +110,13 @@ fun PostSheet(
     onDismiss: () -> Unit,
 ) = Sheet(onDismiss) { close ->
     SheetTitle(">>${post.no}")
+    if (onReply != null) {
+        SheetRow(Icons.AutoMirrored.Rounded.Reply, stringResource(R.string.reply)) { close { onReply(false) } }
+        if (post.body.plainText.isNotBlank()) {
+            SheetRow(Icons.Rounded.FormatQuote, stringResource(R.string.reply_with_quote)) { close { onReply(true) } }
+        }
+    }
+    SheetRow(Icons.Rounded.Tag, stringResource(R.string.copy_number)) { close { onCopy(post.no.toString()) } }
     if (post.body.plainText.isNotBlank()) {
         SheetRow(Icons.Rounded.ContentCopy, stringResource(R.string.copy_text)) { close { onCopy(post.body.plainText) } }
     }

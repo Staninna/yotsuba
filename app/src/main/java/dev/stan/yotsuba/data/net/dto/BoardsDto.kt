@@ -15,6 +15,8 @@ data class BoardDto(
     val per_page: Int = 15,
     val pages: Int = 10,
     val max_filesize: Long = 0,
+    val max_webm_filesize: Long = 0,
+    val max_comment_chars: Int = 0,
     val bump_limit: Int = 0,
     val image_limit: Int = 0,
     val meta_description: String = "",
@@ -30,4 +32,5 @@ data class BoardDto(
     val math_tags: Int = 0,
     val sjis_tags: Int = 0,
     val text_only: Int = 0,
+    val require_subject: Int = 0,
 )

@@ -298,6 +298,7 @@ private fun Watching(s: Settings, change: Change) {
                 if (on && !allowed) ask.launch(Manifest.permission.POST_NOTIFICATIONS)
             },
         )
+        SwitchRow(stringResource(R.string.watch_where_i_post), s.watchWhereIPost, { on -> change { it.copy(watchWhereIPost = on) } })
     }
 }
 

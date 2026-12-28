@@ -19,12 +19,14 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -34,8 +36,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
+import androidx.compose.material3.animateFloatingActionButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -103,6 +107,7 @@ fun BrowseScreen(favourites: List<String>, padding: PaddingValues, reselected: S
         modifier = Modifier.padding(bottom = padding.calculateBottomPadding()).nestedScroll(bar.nestedScrollConnection),
         contentWindowInsets = TopAppBarDefaults.windowInsets,
         snackbarHost = { SnackbarHost(snackbar) },
+        floatingActionButton = { NewThreadButton(bar) { nav.newThread(board) } },
         topBar = {
             Column {
                 CatalogBar(board, model, bar, navigation = {}) {
@@ -157,8 +162,19 @@ fun CatalogScreen(board: String, search: String?) {
     Scaffold(
         modifier = Modifier.nestedScroll(bar.nestedScrollConnection),
         snackbarHost = { SnackbarHost(snackbar) },
+        floatingActionButton = { NewThreadButton(bar) { nav.newThread(board) } },
         topBar = { CatalogBar(board, model, bar, navigation = { BackButton(nav::back) }) },
     ) { inner -> CatalogPane(board, model, inner, snackbar) }
+}
+
+/** Out of the way while someone reads down the catalog, together with the bar at the top. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun NewThreadButton(bar: TopAppBarScrollBehavior, onClick: () -> Unit) {
+    val visible by remember(bar) { derivedStateOf { bar.state.collapsedFraction < 0.5f } }
+    FloatingActionButton(onClick, Modifier.animateFloatingActionButton(visible, Alignment.BottomEnd)) {
+        Icon(Icons.Rounded.Edit, stringResource(R.string.new_thread))
+    }
 }
 
 /** The board's name, or the search once it is open, and how the threads are laid out and sorted. */

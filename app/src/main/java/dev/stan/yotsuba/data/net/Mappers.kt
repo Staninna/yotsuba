@@ -35,6 +35,10 @@ fun BoardDto.toDomain(): Board = Board(
     mathTags = math_tags == 1,
     sjisTags = sjis_tags == 1,
     textOnly = text_only == 1,
+    maxComment = max_comment_chars,
+    maxFileBytes = max_filesize,
+    maxVideoBytes = max_webm_filesize,
+    subjectNeeded = require_subject == 1,
 )
 
 fun PostDto.toCatalogThread(board: String): CatalogThread {

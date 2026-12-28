@@ -14,7 +14,7 @@ class MigrationTest {
 
     private fun migrate(fill: (SupportSQLiteDatabase) -> Unit): SupportSQLiteDatabase {
         helper.createDatabase(NAME, 13).use(fill)
-        return helper.runMigrationsAndValidate(NAME, 15, true, MIGRATION_13_14, MIGRATION_14_15)
+        return helper.runMigrationsAndValidate(NAME, 16, true, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16)
     }
 
     private fun SupportSQLiteDatabase.rows(sql: String): List<List<String?>> = query(sql).use { c ->
@@ -73,6 +73,16 @@ class MigrationTest {
             ),
             db.rows("SELECT id, onPhone, uploadedAt, trashedAt, usedAt, keep, away FROM media ORDER BY id"),
         )
+        db.close()
+    }
+
+    @Test fun version32AddsDraftsAndKeepsWhatIsMine() {
+        helper.createDatabase(NAME, 15).use {
+            it.execSQL("INSERT INTO claimed_posts (board, threadNo, postNo, claimedAt) VALUES ('g', 1, 2, 3)")
+        }
+        val db = helper.runMigrationsAndValidate(NAME, 16, true, MIGRATION_15_16)
+        assertEquals(listOf(listOf("g", "1", "2", "3")), db.rows("SELECT board, threadNo, postNo, claimedAt FROM claimed_posts"))
+        assertEquals(listOf(listOf("0")), db.rows("SELECT COUNT(*) FROM drafts"))
         db.close()
     }
 

@@ -117,6 +117,45 @@
     <string name="hide_thread">Hide thread</string>
     <string name="thread_hidden">Thread hidden</string>
 
+    <!-- Writing a post -->
+    <string name="reply">Reply</string>
+    <string name="reply_with_quote">Reply with its text</string>
+    <string name="new_thread">New thread</string>
+    <string name="new_thread_on">New thread on /%1$s/</string>
+    <string name="reply_to">Reply on /%1$s/</string>
+    <string name="post">Post</string>
+    <string name="post_subject">Subject</string>
+    <string name="post_comment">Say something</string>
+    <string name="post_name">Name</string>
+    <string name="post_name_hint">Anonymous</string>
+    <string name="post_options">Options</string>
+    <string name="post_options_hint">sage</string>
+    <string name="post_name_and_options">Name and options</string>
+    <string name="post_length">%1$d of %2$d</string>
+    <string name="post_quote">Quote</string>
+    <string name="post_spoiler">Spoiler</string>
+    <string name="post_code">Code</string>
+    <string name="post_math">Math</string>
+    <string name="post_from_phone">From phone</string>
+    <string name="post_from_vault">From vault</string>
+    <string name="post_file_name">File name</string>
+    <string name="post_file_busy">Getting the file ready…</string>
+    <string name="post_file_bad">This file can\'t be posted. It may be broken, or out of reach.</string>
+    <string name="post_pick_from_vault">Pick a file</string>
+    <string name="post_captcha">Captcha</string>
+    <string name="post_captcha_ready">Solved. It is good for about two minutes.</string>
+    <string name="post_captcha_failed">4chan\'s captcha did not load.</string>
+    <string name="post_sending">Sending…</string>
+    <string name="post_waiting">Posted. Waiting for 4chan to show it…</string>
+    <string name="post_not_sent">Not sent. %1$s</string>
+    <string name="post_unclear">No clear answer came back. Look in the thread before you try again, it may be there already.</string>
+    <string name="post_needs_text">Write something or add a file first.</string>
+    <string name="post_too_long">The text is too long for this board.</string>
+    <string name="post_file_too_large">The file is too large. This board takes up to %1$s.</string>
+    <string name="post_needs_file">A new thread here needs a file.</string>
+    <string name="post_needs_subject">A new thread here needs a subject.</string>
+    <string name="post_needs_captcha">Solve the captcha first.</string>
+
     <!-- Threads and posts -->
     <string name="sticky">Sticky</string>
     <string name="closed">Closed</string>
@@ -132,7 +171,6 @@
     <string name="unread_only">Unread only</string>
     <string name="auto_refresh">Auto-refresh</string>
     <string name="jump_top">Jump to top</string>
-    <string name="jump_first_new">Jump to first new post</string>
     <string name="jump_bottom">Jump to bottom</string>
     <string name="search_thread">Search in thread</string>
     <string name="previous_match">Previous match</string>
@@ -150,6 +188,7 @@
     <string name="go_to_post">Go to post</string>
     <string name="open_thread">Open thread</string>
     <string name="copy_text">Copy text</string>
+    <string name="copy_number">Copy number</string>
     <string name="copy_file_url">Copy file URL</string>
     <string name="share_post_link">Share post link</string>
     <string name="mark_as_mine">Mark as mine</string>
@@ -158,6 +197,7 @@
     <string name="file_deleted">File deleted: %1$s</string>
     <string name="spoiler_image">Spoiler</string>
     <string name="media_description">%1$s, %2$d×%3$d</string>
+    <string name="new_below">%1$d new</string>
     <plurals name="new_posts">
         <item quantity="one">%d new post</item>
         <item quantity="other">%d new posts</item>
@@ -442,6 +482,7 @@
         <item quantity="other">%d seconds</item>
     </plurals>
     <string name="notify_replies">Notify about new replies</string>
+    <string name="watch_where_i_post">Watch threads you post in</string>
     <string name="settings_media">Pictures and videos</string>
     <string name="autoplay">Play videos by themselves</string>
     <string name="autoplay_always">Always</string>

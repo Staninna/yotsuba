@@ -140,6 +140,8 @@ class ThreadViewModel(
             unreadOnly = if (session.readMark == null) null else session.readPosts == ReadPosts.HIDDEN,
             filteredCount = verdicts.removedCount,
             mediaPosts = details.posts.filter { it.presentMedia != null },
+            canReply = !session.archived && !details.closed && !details.archived && !details.offlineCopy && details.archive == null,
+            newAfter = session.newPostsAfter?.first,
         )
     }
 
@@ -418,6 +420,19 @@ class ThreadViewModel(
 
     fun toggleReplyFold(postNo: Long) = session.update {
         it.copy(foldedReplies = if (postNo in it.foldedReplies) it.foldedReplies - postNo else it.foldedReplies + postNo)
+    }
+
+    /** Quotes [post] in the reply the user is writing here, with its words too when [withText]. */
+    suspend fun quoteInReply(post: ThreadPost, withText: Boolean = false) =
+        app.drafts.quote(board, threadNo, post.no, post.body.plainText.takeIf { withText })
+
+    /** A reply of the user's own was just sent, so the thread has it by now. */
+    fun onPosted(postNo: Long) {
+        restoredScroll = true
+        viewModelScope.launch {
+            load()
+            jumpTo(postNo)
+        }
     }
 
     fun setMine(postNo: Long, mine: Boolean) {

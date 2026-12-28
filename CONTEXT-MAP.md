@@ -6,6 +6,7 @@ The packages are layered (`domain`, `data`, `ui`), so most subjects cut across t
 | Subject | Lives in | Owns |
 |---|---|---|
 | **Browsing** | `ui/browse`, `ui/thread`, `data/Imageboard`, `data/net`, `domain/text` | Boards, catalogs, threads, posts, post HTML becoming something to draw, and the archives that step in when 4chan drops a thread (`ArchiveHosts`) |
+| **Posting** | `ui/post`, `data/Drafts`, `data/net/Posting`, `data/media/Postable`, `domain/model/Draft` | Writing a reply or a thread, the captcha, sending it, and what 4chan answered |
 | **Filters** | `domain/model/Filter*`, `ui/settings/FiltersScreen` | Rules that hide, stub or fade posts before a screen gets them |
 | **Watching** | `data/Library`, `ui/watching`, `data/work/RefreshWorker` | Watched threads, history, hidden threads, claimed posts, the background refresh and its notification |
 | **Viewer** | `ui/viewer`, `data/media` | One file full screen, for threads and the vault alike |
@@ -26,6 +27,11 @@ Why things are the way they are: [`docs/adr/`](docs/adr/).
   told to stay on the phone or to leave it.
 - **Kept thread**: the text of a whole thread in `threads`, kept because it is watched or something
   was saved from it. Its files are separate.
+- **Draft**: what the user wrote and has not sent, one for each thread and one new thread for each
+  board. Its file is a copy in the cache, which Android may take.
+- **Unclear**: 4chan gave no answer that says yes or no, so the post may be there. The app never
+  sends it again by itself.
+- **Claimed post**: one that reads "You", because it was posted here or marked by hand.
 - **Read mark**: the highest post number that has been on screen. The scroll position is where the
   user happened to stop.
 - **Object**: one encrypted file on the server, in `m/` (files), `t/` (kept threads) or `s/`

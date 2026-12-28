@@ -58,6 +58,10 @@ data class ThreadContent(
     val filteredCount: Int = 0,
     /** Posts with a present attachment, in thread order. */
     val mediaPosts: List<ThreadPost> = emptyList(),
+    /** 4chan still takes replies here. */
+    val canReply: Boolean = false,
+    /** Posts after this one came in while the thread was open. */
+    val newAfter: Long? = null,
 )
 
 enum class QuoteLabel { OP, YOU }

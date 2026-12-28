@@ -256,6 +256,18 @@ interface ThreadDao {
     )
 }
 
+@Dao
+interface DraftDao {
+    @Query("SELECT * FROM drafts WHERE board = :board AND threadNo = :threadNo")
+    suspend fun get(board: String, threadNo: Long): DraftEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun put(entity: DraftEntity)
+
+    @Query("DELETE FROM drafts WHERE board = :board AND threadNo = :threadNo")
+    suspend fun delete(board: String, threadNo: Long)
+}
+
 /** The sync's view: what still has to go to, or come from, the server. */
 @Dao
 interface CloudDao {

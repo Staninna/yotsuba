@@ -5,7 +5,9 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
 import androidx.navigation.NavHostController
+import dev.stan.yotsuba.domain.model.Draft
 import dev.stan.yotsuba.domain.model.MediaKind
+import dev.stan.yotsuba.domain.model.PostAnswer
 import dev.stan.yotsuba.domain.model.VaultFilter
 import dev.stan.yotsuba.domain.text.Urls
 import kotlin.random.Random
@@ -22,6 +24,9 @@ import kotlinx.serialization.Serializable
 
 /** [side] is how it was reached: 1 swiped to from the thread before it, -1 from the one after. */
 @Serializable data class ThreadRoute(val board: String, val no: Long, val post: Long? = null, val side: Int = 0)
+
+/** Writing a reply to a thread, or a new one when [no] is 0. */
+@Serializable data class PostRoute(val board: String, val no: Long)
 
 @Serializable data class ThreadViewerRoute(val board: String, val no: Long, val post: Long)
 
@@ -86,6 +91,19 @@ class Nav(private val controller: NavHostController, private val catalog: Catalo
     fun boards() = go(BoardsRoute)
     fun catalog(board: String, search: String? = null) = go(CatalogRoute(board, search))
     fun thread(board: String, no: Long, post: Long? = null) = go(ThreadRoute(board, no, post))
+    fun reply(board: String, no: Long) = go(PostRoute(board, no))
+    fun newThread(board: String) = go(PostRoute(board, Draft.NEW_THREAD))
+
+    /** The post is up: back to the thread it is in, or on to the one it started. */
+    fun posted(board: String, answer: PostAnswer.Posted, isThread: Boolean) {
+        if (isThread) {
+            controller.navigate(ThreadRoute(board, answer.threadNo)) { popUpTo<PostRoute> { inclusive = true } }
+        } else {
+            controller.previousBackStackEntry?.savedStateHandle?.set(POSTED, answer.postNo)
+            back()
+        }
+    }
+
     fun threadViewer(board: String, no: Long, post: Long) = go(ThreadViewerRoute(board, no, post))
     fun vaultViewer(id: String, filter: VaultFilter, query: String?) =
         go(VaultViewerRoute(id, filter, query))
@@ -148,6 +166,9 @@ class Nav(private val controller: NavHostController, private val catalog: Catalo
     companion object {
         /** A post number for a thread, a file's ID for the vault. */
         const val LAST_VIEWED = "last_viewed"
+
+        /** The number of a reply that was just sent. */
+        const val POSTED = "posted"
 
         /** The open [HomeTab]. */
         const val TAB = "tab"

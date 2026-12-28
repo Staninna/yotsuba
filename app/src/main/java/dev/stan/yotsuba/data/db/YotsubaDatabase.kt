@@ -63,7 +63,7 @@ data class HiddenThreadEntity(
     val hiddenAt: Long,
 )
 
-/** A post the user says is theirs. The app never posts, so this is the only "(You)". */
+/** A post of the user's own: written in the app, or marked as theirs by hand. */
 @Serializable
 @Entity(tableName = "claimed_posts", primaryKeys = ["board", "threadNo", "postNo"])
 data class ClaimedPostEntity(
@@ -71,6 +71,24 @@ data class ClaimedPostEntity(
     val threadNo: Long,
     val postNo: Long,
     val claimedAt: Long,
+)
+
+/** Written and not sent yet. It stays on this phone and in its backup; the sync leaves it alone. */
+@Entity(tableName = "drafts", primaryKeys = ["board", "threadNo"])
+data class DraftEntity(
+    val board: String,
+    /** 0 for a new thread. */
+    val threadNo: Long,
+    val name: String,
+    val options: String,
+    val subject: String,
+    val comment: String,
+    /** The copy's name in the cache, where Android may delete it. */
+    val file: String?,
+    val fileName: String?,
+    val fileExt: String?,
+    val spoiler: Boolean,
+    val changedAt: Long,
 )
 
 /**
@@ -172,8 +190,9 @@ data class LegacyVaultEntity(@PrimaryKey val id: Int = 1, val files: Int)
     entities = [
         BookmarkEntity::class, HistoryEntity::class, HiddenThreadEntity::class, ClaimedPostEntity::class,
         MediaEntity::class, ThreadEntity::class, PostSearchEntity::class, RemoteDeleteEntity::class, LegacyVaultEntity::class,
+        DraftEntity::class,
     ],
-    version = 15,
+    version = 16,
     exportSchema = true,
 )
 abstract class YotsubaDatabase : RoomDatabase() {
@@ -181,11 +200,12 @@ abstract class YotsubaDatabase : RoomDatabase() {
     abstract fun media(): MediaDao
     abstract fun threads(): ThreadDao
     abstract fun cloud(): CloudDao
+    abstract fun drafts(): DraftDao
 
     companion object {
         fun open(context: Context): YotsubaDatabase =
             Room.databaseBuilder(context, YotsubaDatabase::class.java, "yotsuba.db")
-                .addMigrations(MIGRATION_13_14, MIGRATION_14_15)
+                .addMigrations(MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16)
                 .build()
     }
 }
@@ -242,5 +262,17 @@ val MIGRATION_14_15 = object : Migration(14, 15) {
         db.execSQL("ALTER TABLE `media` ADD COLUMN `usedAt` INTEGER")
         db.execSQL("ALTER TABLE `media` ADD COLUMN `keep` INTEGER")
         db.execSQL("ALTER TABLE `media` ADD COLUMN `away` INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
+/** 3.1 to 3.2: posts are written in the app. */
+val MIGRATION_15_16 = object : Migration(15, 16) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `drafts` (`board` TEXT NOT NULL, `threadNo` INTEGER NOT NULL, " +
+                "`name` TEXT NOT NULL, `options` TEXT NOT NULL, `subject` TEXT NOT NULL, `comment` TEXT NOT NULL, " +
+                "`file` TEXT, `fileName` TEXT, `fileExt` TEXT, `spoiler` INTEGER NOT NULL, " +
+                "`changedAt` INTEGER NOT NULL, PRIMARY KEY(`board`, `threadNo`))",
+        )
     }
 }

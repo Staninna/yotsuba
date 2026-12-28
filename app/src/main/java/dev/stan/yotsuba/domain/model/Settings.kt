@@ -114,6 +114,8 @@ data class Settings(
     val bookmarkNotifications: Boolean = true,
     /** Sort order of the Watched list. */
     val bookmarkSortOrder: BookmarkSortOrder = BookmarkSortOrder.UNREAD_FIRST,
+    /** A post of the user's own puts its thread in the Watched list. */
+    val watchWhereIPost: Boolean = true,
     val recordHistory: Boolean = true,
     val historyRetention: HistoryRetention = HistoryRetention.FOREVER,
 

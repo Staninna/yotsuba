@@ -27,6 +27,7 @@ import dev.stan.yotsuba.FakeWeb.Companion.post
 import dev.stan.yotsuba.MainActivity
 import dev.stan.yotsuba.YotsubaApp
 import dev.stan.yotsuba.data.net.Connectivity
+import dev.stan.yotsuba.data.net.Posting
 import dev.stan.yotsuba.data.SettingsStore
 import dev.stan.yotsuba.domain.model.Filter
 import dev.stan.yotsuba.domain.model.FilterField
@@ -74,6 +75,7 @@ class FlowTest {
             preferences = preferences,
             cloudPreferences = scope.testPreferences(dir, "cloud"),
             vaultDir = File(dir, "vault"),
+            posting = Posting(web.client, userAgent = { "test" }),
         )
     }
     private var activity: ActivityScenario<MainActivity>? = null
@@ -248,6 +250,32 @@ class FlowTest {
         see("Bicycles")
         gone("Trains")
         see("1 filtered")
+    }
+
+    @Test fun aReplyIsStillThereAfterLeavingItAndTakesAQuote() {
+        open()
+        tap("Bicycles")
+        see("Wax your chain")
+        tap("Reply")
+        see("Reply on /n/")
+        type("Oil is fine")
+        back()
+        // The number of a post quotes it under what was already written.
+        tap("101")
+        see("Oil is fine\n>>101\n")
+        // This internet has no captcha, and without one nothing goes out.
+        tap("Post")
+        see("Solve the captcha first.")
+    }
+
+    @Test fun aNewThreadStartsFromItsBoard() {
+        open()
+        see("Trains")
+        tap("New thread")
+        see("New thread on /n/")
+        see("Subject")
+        tap("Post")
+        see("A new thread here needs a file.")
     }
 
     @Test fun aSwitchInTheSettingsIsKept() {

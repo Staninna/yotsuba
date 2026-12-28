@@ -2,6 +2,12 @@ package dev.stan.yotsuba.ui.thread
 
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -10,11 +16,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemGestures
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -22,10 +30,11 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Reply
+import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.FiberNew
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.MoreVert
@@ -38,6 +47,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.FloatingToolbarExitDirection
+import androidx.compose.material3.FloatingToolbarScrollBehavior
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
@@ -53,7 +63,9 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -68,6 +80,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboard
@@ -75,7 +89,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -88,6 +101,7 @@ import dev.stan.yotsuba.domain.text.Urls
 import dev.stan.yotsuba.ui.LocalNav
 import dev.stan.yotsuba.ui.Nav
 import dev.stan.yotsuba.ui.components.BackButton
+import dev.stan.yotsuba.ui.components.Button
 import dev.stan.yotsuba.ui.components.Haptics
 import dev.stan.yotsuba.ui.components.IconButton
 import dev.stan.yotsuba.ui.components.LoadContent
@@ -106,6 +120,7 @@ import dev.stan.yotsuba.ui.components.shareText
 import dev.stan.yotsuba.ui.components.valueOrNull
 import dev.stan.yotsuba.ui.viewer.detectViewerSwipe
 import kotlin.math.abs
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -114,10 +129,21 @@ import kotlinx.coroutines.withTimeoutOrNull
 /** How long a scroll waits for the rows that carry its post before it gives up. */
 private const val SCROLL_TIMEOUT_MS = 5_000L
 
-/** [lastViewed] is the post whose file the viewer showed last, once it has closed. */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+/**
+ * [lastViewed] is the post whose file the viewer showed last, once it has closed, and [posted] a
+ * reply the user has just sent.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ThreadScreen(board: String, threadNo: Long, postNo: Long?, lastViewed: Long?, onLastViewedUsed: () -> Unit) {
+fun ThreadScreen(
+    board: String,
+    threadNo: Long,
+    postNo: Long?,
+    lastViewed: Long?,
+    posted: Long?,
+    onLastViewedUsed: () -> Unit,
+    onPostedUsed: () -> Unit,
+) {
     val app = LocalApp.current
     val nav = LocalNav.current
     val model = viewModel { ThreadViewModel(app, board, threadNo, postNo) }
@@ -147,10 +173,33 @@ fun ThreadScreen(board: String, threadNo: Long, postNo: Long?, lastViewed: Long?
         model.search(null)
     }
 
-    val listActions = remember(model, nav, haptics) { postActions(model, nav, haptics, ::openExternal, ::copy, inPreview = false) }
-    val previewActions = remember(model, nav, haptics) { postActions(model, nav, haptics, ::openExternal, ::copy, inPreview = true) }
+    /**
+     * The quote is in the draft before the screen that reads it opens. On the main thread by
+     * name: a Compose test goes on wherever the database finished, and navigating there crashes.
+     */
+    fun reply(to: ThreadPost?, withText: Boolean = false) {
+        scope.launch(Dispatchers.Main.immediate) {
+            if (to != null) model.quoteInReply(to, withText)
+            nav.reply(board, threadNo)
+        }
+    }
+
+    val canReply = content?.canReply == true
+    val listActions = remember(model, nav, haptics, canReply) {
+        val onNumber: (ThreadPost) -> Unit = if (canReply) { post -> reply(post) } else { post -> copy(post.no.toString()) }
+        postActions(model, nav, haptics, ::openExternal, ::copy, onNumber, inPreview = false)
+    }
+    val previewActions = remember(model, nav, haptics) {
+        postActions(model, nav, haptics, ::openExternal, ::copy, onNumber = { copy(it.no.toString()) }, inPreview = true)
+    }
 
     ThreadEffects(model, content, list, snackbar, haptics)
+    LaunchedEffect(posted) {
+        if (posted != null) {
+            model.onPosted(posted)
+            onPostedUsed()
+        }
+    }
     LaunchedEffect(lastViewed) {
         if (lastViewed != null) {
             model.onViewerClosed(lastViewed)
@@ -188,39 +237,91 @@ fun ThreadScreen(board: String, threadNo: Long, postNo: Long?, lastViewed: Long?
                 RefreshBox(s.refreshing, model::refresh, padding, Modifier.fillMaxSize()) {
                     ThreadList(s, list, listActions, model, padding.plus(bottom = 88.dp))
                 }
-                val firstNew = s.rows.indexOfFirst { it is ThreadRow.NewPostsDivider }
-                HorizontalFloatingToolbar(
-                    expanded = true,
-                    scrollBehavior = toolbar,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .windowInsetsPadding(WindowInsets.navigationBars)
-                        .padding(bottom = 12.dp),
+                Column(
+                    Modifier.align(Alignment.BottomCenter),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    IconButton(onClick = { scope.launch { list.jumpTo(0) } }) {
-                        Icon(Icons.Rounded.VerticalAlignTop, stringResource(R.string.jump_top))
-                    }
-                    if (firstNew >= 0) {
-                        IconButton(onClick = { scope.launch { list.jumpTo(firstNew) } }) {
-                            Icon(Icons.Rounded.FiberNew, stringResource(R.string.jump_first_new), tint = MaterialTheme.colorScheme.primary)
-                        }
-                    }
-                    IconButton(onClick = { scope.launch { list.jumpTo(s.rows.lastIndex.coerceAtLeast(0)) } }) {
-                        Icon(Icons.Rounded.VerticalAlignBottom, stringResource(R.string.jump_bottom))
-                    }
-                    IconButton(onClick = model::refresh) { Icon(Icons.Rounded.Refresh, stringResource(R.string.refresh)) }
-                    IconButton(onClick = { searching = true }) { Icon(Icons.Rounded.Search, stringResource(R.string.search_thread)) }
-                    if (s.mediaPosts.isNotEmpty()) {
-                        IconButton(onClick = { model.openGallery(true) }) {
-                            Icon(Icons.Rounded.PhotoLibrary, stringResource(R.string.gallery))
-                        }
-                    }
+                    NewBelow(s.rows, list, onJump = { scope.launch { list.jumpTo(it) } })
+                    ThreadToolbar(
+                        scrollBehavior = toolbar,
+                        onReply = if (s.canReply) ({ reply(null) }) else null,
+                        onTop = { scope.launch { list.jumpTo(0) } },
+                        onBottom = { scope.launch { list.jumpTo(s.rows.lastIndex.coerceAtLeast(0)) } },
+                        onRefresh = { model.refresh() },
+                        onSearch = { searching = true },
+                        onGallery = if (s.mediaPosts.isEmpty()) null else ({ model.openGallery(true) }),
+                    )
                 }
                 BackHandler(enabled = searching && s.preview == null, onBack = ::stopSearch)
-                Overlays(s, board, threadNo, model, nav, previewActions, ::copy, ::openExternal, context::shareText) {
+                Overlays(s, board, threadNo, model, nav, previewActions, ::reply, ::copy, ::openExternal, context::shareText) {
                     scope.launch { snackbar.say(savingMessage) }
                 }
             }
+        }
+    }
+}
+
+/** Ways through the thread, and the one thing to do in it as the button beside them. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ThreadToolbar(
+    scrollBehavior: FloatingToolbarScrollBehavior,
+    onReply: (() -> Unit)?,
+    onTop: () -> Unit,
+    onBottom: () -> Unit,
+    onRefresh: () -> Unit,
+    onSearch: () -> Unit,
+    onGallery: (() -> Unit)?,
+) {
+    val buttons: @Composable RowScope.() -> Unit = {
+        IconButton(onClick = onTop) { Icon(Icons.Rounded.VerticalAlignTop, stringResource(R.string.jump_top)) }
+        IconButton(onClick = onBottom) { Icon(Icons.Rounded.VerticalAlignBottom, stringResource(R.string.jump_bottom)) }
+        IconButton(onClick = onRefresh) { Icon(Icons.Rounded.Refresh, stringResource(R.string.refresh)) }
+        IconButton(onClick = onSearch) { Icon(Icons.Rounded.Search, stringResource(R.string.search_thread)) }
+        if (onGallery != null) IconButton(onClick = onGallery) { Icon(Icons.Rounded.PhotoLibrary, stringResource(R.string.gallery)) }
+    }
+    // On the toolbar and not around it: how far it slides away is measured from the edge of what it is in.
+    val place = Modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 12.dp)
+    if (onReply == null) {
+        HorizontalFloatingToolbar(expanded = true, modifier = place, scrollBehavior = scrollBehavior, content = buttons)
+    } else {
+        HorizontalFloatingToolbar(
+            expanded = true,
+            modifier = place,
+            scrollBehavior = scrollBehavior,
+            floatingActionButton = {
+                FloatingToolbarDefaults.VibrantFloatingActionButton(onClick = onReply) {
+                    Icon(Icons.AutoMirrored.Rounded.Reply, stringResource(R.string.reply))
+                }
+            },
+            content = buttons,
+        )
+    }
+}
+
+/** Grows out of the bottom when posts came in below what is on screen, and takes the reader there. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun NewBelow(rows: List<ThreadRow>, list: LazyListState, onJump: (Int) -> Unit) {
+    val at = rows.indexOfFirst { it is ThreadRow.NewPostsDivider }
+    val count = (rows.getOrNull(at) as? ThreadRow.NewPostsDivider)?.count ?: 0
+    val below by remember(at, list) {
+        derivedStateOf { at >= 0 && (list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: Int.MAX_VALUE) < at }
+    }
+    // Keeps its number while it shrinks away.
+    var shown by remember { mutableIntStateOf(count) }
+    if (count > 0) shown = count
+    val spring = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val fade = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+    AnimatedVisibility(
+        below,
+        enter = scaleIn(spring, transformOrigin = TransformOrigin(0.5f, 1f)) + fadeIn(fade),
+        exit = scaleOut(fade, transformOrigin = TransformOrigin(0.5f, 1f)) + fadeOut(fade),
+    ) {
+        Button(onClick = { onJump(at) }) {
+            Icon(Icons.Rounded.ArrowDownward, null, Modifier.size(18.dp))
+            Text(stringResource(R.string.new_below, shown), Modifier.padding(start = 8.dp))
         }
     }
 }
@@ -291,6 +392,7 @@ private fun postActions(
     haptics: Haptics,
     openExternal: (String) -> Unit,
     copy: (String) -> Unit,
+    onNumber: (ThreadPost) -> Unit,
     inPreview: Boolean,
 ): PostActions {
     fun openThread(tap: BodyTap.CrossThread) = nav.thread(tap.board, tap.threadNo, tap.postNo)
@@ -332,7 +434,7 @@ private fun postActions(
             haptics.longPress()
             if (inPreview) model.jumpTo(it) else model.onQuoteHold(it)
         },
-        onNumberTap = { copy(it.no.toString()) },
+        onNumberTap = onNumber,
         onPosterIdTap = if (inPreview) null else { post -> model.filterById(post.posterId) },
         onHold = if (inPreview) null else ::onHold,
     )
@@ -357,13 +459,24 @@ private fun rememberDisplay(s: ThreadContent, shared: Boolean): PostDisplay {
 @Composable
 private fun ThreadList(s: ThreadContent, state: LazyListState, actions: PostActions, model: ThreadViewModel, padding: PaddingValues) {
     val display = rememberDisplay(s, shared = true)
-    val line = MaterialTheme.colorScheme.outlineVariant
+    // Every post that has come in with a bounce. Scrolling past it again is not an arrival.
+    val arrived = remember { mutableSetOf<Long>() }
     LazyColumn(state = state, contentPadding = padding, modifier = Modifier.fillMaxSize()) {
-        items(s.rows, key = ::rowKey, contentType = { it::class }) { row ->
+        items(s.rows, key = ::rowKey, contentType = { if (it is ThreadRow.Post && it.post.isOp) "op" else it::class }) { row ->
             when (row) {
-                is ThreadRow.Post -> Column(Modifier.threadDepth(row.depth)) {
-                    PostItem(row.post, s.postStates[row.post.no] ?: PostUiState.Default, display, actions, highlight = s.searchQuery)
-                    HorizontalDivider(thickness = Dp.Hairline, color = line)
+                is ThreadRow.Post -> {
+                    val ui = s.postStates[row.post.no] ?: PostUiState.Default
+                    if (row.post.isOp) {
+                        OpeningPost(row.post, ui, display, actions, highlight = s.searchQuery)
+                    } else {
+                        val new = s.newAfter != null && row.post.no > s.newAfter
+                        PostItem(
+                            row.post, ui, display, actions,
+                            Modifier.threadDepth(row.depth).then(if (new) Modifier.arriving(row.post.no, arrived) else Modifier),
+                            highlight = s.searchQuery,
+                            card = true,
+                        )
+                    }
                 }
                 is ThreadRow.NewPostsDivider ->
                     LineRow(pluralStringResource(R.plurals.new_posts, row.count, row.count), model::dismissNewPosts, strong = true)
@@ -393,6 +506,21 @@ private fun ThreadList(s: ThreadContent, state: LazyListState, actions: PostActi
                 )
             }
         }
+    }
+}
+
+/** Springs up from below the first time a new post is on screen. It only moves the drawing, so the list stays put. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun Modifier.arriving(no: Long, arrived: MutableSet<Long>): Modifier {
+    val spring = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
+    val left = remember(no) { Animatable(if (no in arrived) 0f else 1f) }
+    LaunchedEffect(no) {
+        if (arrived.add(no)) left.animateTo(0f, spring)
+    }
+    return graphicsLayer {
+        translationY = left.value * 64.dp.toPx()
+        alpha = (1f - left.value).coerceIn(0f, 1f)
     }
 }
 
@@ -626,6 +754,7 @@ private fun Overlays(
     model: ThreadViewModel,
     nav: Nav,
     previewActions: PostActions,
+    reply: (ThreadPost, withText: Boolean) -> Unit,
     copy: (String) -> Unit,
     openExternal: (String) -> Unit,
     share: (String) -> Unit,
@@ -655,6 +784,7 @@ private fun Overlays(
             post = post,
             mine = post.no in s.claimed,
             canFilterById = s.board?.userIds == true,
+            onReply = if (s.canReply) ({ withText -> reply(post, withText) }) else null,
             onCopy = copy,
             onShare = { share("${Urls.threadWebUrl(board, threadNo)}#p${post.no}") },
             onSave = { model.save(listOf(post)) },
