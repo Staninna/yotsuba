@@ -1,10 +1,15 @@
 package dev.stan.yotsuba.data.vault
 
+import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.pdf.PdfDocument
 import dev.stan.yotsuba.FakeWeb
 import dev.stan.yotsuba.FakeWeb.Companion.post
 import dev.stan.yotsuba.Phone
 import dev.stan.yotsuba.data.db.MediaEntity
 import dev.stan.yotsuba.domain.model.SavedMedia
+import java.io.File
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -175,6 +180,27 @@ class VaultTest {
         assertEquals(listOf("Holiday.photo", ".png", SavedMedia.LOCAL_BOARD), listOf(row.filename, row.ext, row.board))
         assertEquals(64, row.width)
         assertTrue(phone.has(row))
+    }
+
+    @Test fun aDocumentShowsItsFirstPage() = runBlocking {
+        vault.add("Crane.pdf") { file ->
+            val document = PdfDocument()
+            val page = document.startPage(PdfDocument.PageInfo.Builder(200, 400, 1).create())
+            page.canvas.drawRect(0f, 0f, 200f, 200f, Paint().apply { color = Color.RED })
+            document.finishPage(page)
+            file.outputStream().use(document::writeTo)
+            document.close()
+        }
+        val saved = vault.items.first { !it.isNullOrEmpty() }!!.single()
+        val picture = BitmapFactory.decodeFile((vault.picture(saved) as File).path)
+        assertEquals(listOf(256, 512), listOf(picture.width, picture.height))
+        assertTrue("the drawing", Color.green(picture.getPixel(128, 100)) < 60)
+        assertTrue("white where nothing is drawn", Color.green(picture.getPixel(128, 400)) > 240)
+    }
+
+    @Test fun aBrokenDocumentIsStillSaved() = runBlocking {
+        vault.add("Broken.pdf") { it.writeText("not a document") }
+        assertTrue(phone.has(phone.media().single()))
     }
 
     // The text.

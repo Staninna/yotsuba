@@ -43,3 +43,6 @@ data class MediaItem(
 private val VIDEO_EXTS = setOf(".webm", ".mp4", ".mov", ".mkv", ".m4v", ".3gp")
 
 fun isVideoExt(ext: String): Boolean = ext.lowercase() in VIDEO_EXTS
+
+/** A few boards take these as if they were pictures. */
+fun isPdf(ext: String): Boolean = ext.lowercase() == ".pdf"

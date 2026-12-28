@@ -2,9 +2,13 @@ package dev.stan.yotsuba.data.vault
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.graphics.ImageDecoder
+import android.graphics.pdf.PdfRenderer
 import android.media.MediaMetadataRetriever
+import android.os.ParcelFileDescriptor
 import android.util.Log
+import dev.stan.yotsuba.domain.model.isPdf
 import dev.stan.yotsuba.domain.model.isVideoExt
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -26,8 +30,8 @@ class VaultFiles(private val root: File, private val probeVideo: (File, File) ->
     fun media(id: String, ext: String): File = File(media, id + ext.lowercase())
 
     /**
-     * What the grid shows for a file it can't show itself: a video's first frame, or a small
-     * version of a picture that is on the server only. Empty when none could be made. The name
+     * What the grid shows for a file it can't show itself: a video's first frame, a PDF's first
+     * page, or a small version of a picture that is on the server only. Empty when none could be made. The name
      * is older than the pictures' own format; whoever reads one looks at the bytes.
      */
     fun still(id: String): File = File(stills, "$id.jpg")
@@ -46,7 +50,9 @@ class VaultFiles(private val root: File, private val probeVideo: (File, File) ->
             if (tmp.length() == 0L) throw IOException("empty file")
             val target = media(id, ext)
             if (!tmp.renameTo(target)) throw IOException("cannot move the file into the vault")
-            return if (isVideoExt(ext)) probeVideo(target, still(id)) else imageBounds(target)
+            if (isVideoExt(ext)) return probeVideo(target, still(id))
+            if (isPdf(ext)) captureFirstPage(target, still(id))
+            return imageBounds(target)
         } finally {
             tmp.delete()
         }
@@ -121,6 +127,27 @@ private fun shrink(picture: File): ByteArray? = try {
 }
 
 private const val STILL_EDGE = 512
+
+/** Saves the first page of [pdf] as [still]. One with a password, or broken, still counts as saved. */
+private fun captureFirstPage(pdf: File, still: File) {
+    try {
+        PdfRenderer(ParcelFileDescriptor.open(pdf, ParcelFileDescriptor.MODE_READ_ONLY)).use { document ->
+            document.openPage(0).use { page ->
+                val scale = STILL_EDGE.toFloat() / maxOf(page.width, page.height)
+                val picture = Bitmap.createBitmap(
+                    (page.width * scale).toInt().coerceAtLeast(1), (page.height * scale).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888,
+                )
+                // A page has no ground of its own.
+                picture.eraseColor(Color.WHITE)
+                page.render(picture, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                still.outputStream().use { picture.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+                picture.recycle()
+            }
+        }
+    } catch (e: Exception) {
+        Log.w("VaultFiles", "No still for this document", e)
+    }
+}
 
 /** Saves [video]'s first frame as [still]. A file no decoder can open still counts as saved. */
 private fun captureStill(video: File, still: File): Probe {

@@ -13,6 +13,7 @@ import dev.stan.yotsuba.domain.model.SaveState
 import dev.stan.yotsuba.domain.model.SavedMedia
 import dev.stan.yotsuba.domain.model.ThreadDetails
 import dev.stan.yotsuba.domain.model.ThreadPost
+import dev.stan.yotsuba.domain.model.isPdf
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -101,7 +102,8 @@ class Vault(
 
     /** What a tile shows: the picture itself, a video's first frame, a preview, or a thumbnail from the web. */
     fun picture(media: SavedMedia): Any? = when {
-        !media.onPhone -> preview(media) ?: media.thumbnailUrl
+        // A PDF saved before 3.2 has no preview.
+        !media.onPhone || isPdf(media.ext) -> preview(media) ?: media.thumbnailUrl
         media.isVideo -> files.still(media.id)
         else -> file(media)
     }
