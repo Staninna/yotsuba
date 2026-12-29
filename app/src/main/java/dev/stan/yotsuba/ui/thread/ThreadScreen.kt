@@ -113,6 +113,7 @@ import dev.stan.yotsuba.ui.components.SearchField
 import dev.stan.yotsuba.ui.components.plus
 import dev.stan.yotsuba.ui.components.copy
 import dev.stan.yotsuba.ui.components.errorText
+import dev.stan.yotsuba.ui.components.openInLibreTube
 import dev.stan.yotsuba.ui.components.openUrl
 import dev.stan.yotsuba.ui.components.rememberHaptics
 import dev.stan.yotsuba.ui.components.say
@@ -187,10 +188,10 @@ fun ThreadScreen(
     val canReply = content?.canReply == true
     val listActions = remember(model, nav, haptics, canReply) {
         val onNumber: (ThreadPost) -> Unit = if (canReply) { post -> reply(post) } else { post -> copy(post.no.toString()) }
-        postActions(model, nav, haptics, ::openExternal, ::copy, onNumber, inPreview = false)
+        postActions(model, nav, haptics, context::openInLibreTube, ::openExternal, ::copy, onNumber, inPreview = false)
     }
     val previewActions = remember(model, nav, haptics) {
-        postActions(model, nav, haptics, ::openExternal, ::copy, onNumber = { copy(it.no.toString()) }, inPreview = true)
+        postActions(model, nav, haptics, context::openInLibreTube, ::openExternal, ::copy, onNumber = { copy(it.no.toString()) }, inPreview = true)
     }
 
     ThreadEffects(model, content, list, snackbar, haptics)
@@ -390,6 +391,7 @@ private fun postActions(
     model: ThreadViewModel,
     nav: Nav,
     haptics: Haptics,
+    openInLibreTube: (String) -> Boolean,
     openExternal: (String) -> Unit,
     copy: (String) -> Unit,
     onNumber: (ThreadPost) -> Unit,
@@ -409,7 +411,8 @@ private fun postActions(
                     if (inPreview) model.openGhost(tap.board, tap.threadNo, tap.postNo)
                     else if (!model.onCrossThreadTap(tap)) openThread(tap)
                 is BodyTap.Deadlink -> model.onDeadlinkTap(tap.postNo)
-                is BodyTap.Link -> when (val action = model.onLink(tap.url)) {
+                // LibreTube takes a video without the question: no browser and no strange site are involved.
+                is BodyTap.Link -> if (!openInLibreTube(tap.url)) when (val action = model.onLink(tap.url)) {
                     is LinkAction.Internal -> nav.link(action.link)
                     is LinkAction.External -> openExternal(action.url)
                     LinkAction.Confirm -> {}

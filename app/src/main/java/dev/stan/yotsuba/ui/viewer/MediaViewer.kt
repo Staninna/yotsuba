@@ -59,6 +59,7 @@ import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -93,10 +94,12 @@ import dev.stan.yotsuba.ui.components.Menu
 import dev.stan.yotsuba.ui.components.MenuLine
 import dev.stan.yotsuba.ui.components.copy
 import dev.stan.yotsuba.ui.components.offerUndo
+import dev.stan.yotsuba.ui.components.openInLibreTube
 import dev.stan.yotsuba.ui.components.openUrl
 import dev.stan.yotsuba.ui.components.rememberHaptics
 import dev.stan.yotsuba.ui.components.say
 import dev.stan.yotsuba.ui.thread.BodyTap
+import dev.stan.yotsuba.ui.thread.LinkDialog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -165,6 +168,8 @@ private fun Feed(state: ViewerState, model: ViewerViewModel, nameOf: (ViewerPage
     val leaving = pluralStringResource(R.plurals.leaving_phone, 1, 1)
     // Sent off this phone while they were on screen: the page must not fetch them right back.
     val sentAway = remember { mutableStateSetOf<String>() }
+    // A link in a reply that waits for a yes.
+    var asking by rememberSaveable { mutableStateOf<String?>(null) }
     val actions = remember(model) {
         ViewerActions(
             onSave = { if (model.save(it)) haptics.confirm() },
@@ -254,10 +259,19 @@ private fun Feed(state: ViewerState, model: ViewerViewModel, nameOf: (ViewerPage
         }, onLink = { tap ->
             when (tap) {
                 is BodyTap.CrossThread -> nav.thread(tap.board, tap.threadNo, tap.postNo)
-                is BodyTap.Link -> Urls.parseInternal(tap.url)?.let(nav::link) ?: context.openUrl(tap.url)
+                is BodyTap.Link -> Urls.parseInternal(tap.url)?.let(nav::link) ?: scope.launch {
+                    when {
+                        context.openInLibreTube(tap.url) -> {}
+                        model.trusts(tap.url) -> context.openUrl(tap.url)
+                        else -> asking = tap.url
+                    }
+                }
                 else -> {}
             }
         })
+        asking?.let { url ->
+            LinkDialog(url, onOpen = { context.openUrl(url) }, onTrust = { model.trustDomain(url) }, onDismiss = { asking = null })
+        }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = TOOLBAR_SPACE))
     }
 }

@@ -1,5 +1,6 @@
 package dev.stan.yotsuba.domain.model
 
+import dev.stan.yotsuba.domain.text.Urls
 import kotlinx.serialization.Serializable
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
@@ -138,4 +139,7 @@ data class Settings(
     val keepMegabytes: Int = 5 * 1024,
     /** Whatever [keepOnPhone] says, only videos leave. */
     val keepPictures: Boolean = false,
-)
+) {
+    /** A link that opens without a question. */
+    fun trusts(url: String): Boolean = !confirmBeforeOpeningLinks || Urls.domainOf(url) in trustedDomains
+}

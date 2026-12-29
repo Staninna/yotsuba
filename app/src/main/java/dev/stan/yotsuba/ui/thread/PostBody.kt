@@ -29,6 +29,7 @@ import dev.stan.yotsuba.domain.model.PostAnnotation
 import dev.stan.yotsuba.domain.model.PostSegment
 import dev.stan.yotsuba.domain.model.PostStyle
 import dev.stan.yotsuba.domain.model.PostText
+import dev.stan.yotsuba.domain.text.withLinks
 import dev.stan.yotsuba.ui.theme.LocalYotsubaColors
 import dev.stan.yotsuba.ui.theme.YotsubaColors
 import dev.stan.yotsuba.ui.theme.postTypography
@@ -93,7 +94,7 @@ private fun build(
 ): BuiltBody {
     val taps = mutableListOf<Pair<IntRange, BodyTap>>()
     val text = buildAnnotatedString {
-        body.segments.forEach { seg ->
+        body.withLinks().segments.forEach { seg ->
             val hidden = seg.spoilerId != null && !revealAll && seg.spoilerId !in revealed
             val style = styleOf(seg, hidden, colors, scheme)
             val label = (seg.annotation as? PostAnnotation.QuotelinkSameThread)?.takeUnless { hidden }?.let { quoteLabels[it.postNo] }

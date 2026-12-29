@@ -46,4 +46,8 @@ object Urls {
     }
 
     fun domainOf(url: String): String? = uriOf(url)?.host
+
+    private val YOUTUBE_HOSTS = setOf("youtube.com", "m.youtube.com", "music.youtube.com", "youtube-nocookie.com", "youtu.be")
+
+    fun isYouTube(url: String): Boolean = domainOf(url)?.lowercase()?.removePrefix("www.") in YOUTUBE_HOSTS
 }

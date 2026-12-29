@@ -2,15 +2,18 @@ package dev.stan.yotsuba.ui
 
 import android.Manifest
 import android.app.Activity
+import android.app.Instrumentation
 import android.content.Intent
 import android.net.Uri
 import android.view.ViewGroup
 import android.webkit.WebView
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -47,6 +50,7 @@ import dev.stan.yotsuba.testApp
 import dev.stan.yotsuba.testDir
 import dev.stan.yotsuba.testPreferences
 import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -252,6 +256,42 @@ class FlowTest {
         see("Late again")
         back()
         see("Wax your chain")
+    }
+
+    @Test fun aVideoLinkGoesToLibreTubeAndAnotherOneAsksFirst() {
+        val opening = post(100, "Which chain lasts?", subject = "Bicycles")
+        web.thread("n", opening, post(101, "https://youtu.be/6c1BThu9<wbr>5d8", op = 100), post(102, "https://example.com/chain", op = 100))
+        val sent = CopyOnWriteArrayList<Intent>()
+        val monitor = object : Instrumentation.ActivityMonitor() {
+            override fun onStartActivity(intent: Intent): Instrumentation.ActivityResult? {
+                if (intent.action != Intent.ACTION_VIEW || intent.component != null) return null
+                sent += intent
+                return Instrumentation.ActivityResult(Activity.RESULT_OK, null)
+            }
+        }
+        InstrumentationRegistry.getInstrumentation().addMonitor(monitor)
+        try {
+            open(link("https://boards.4chan.org/n/thread/100"))
+            follow("https://youtu.be/")
+            compose.waitUntil(WAIT) { sent.size == 1 }
+            assertEquals("https://youtu.be/6c1BThu95d8", sent.last().dataString)
+            assertEquals("com.github.libretube", sent.last().`package`)
+            follow("https://example.com/")
+            see("Open this link?")
+            tap("Open")
+            compose.waitUntil(WAIT) { sent.size == 2 }
+            assertEquals("https://example.com/chain", sent.last().dataString)
+            assertEquals(null, sent.last().`package`)
+        } finally {
+            InstrumentationRegistry.getInstrumentation().removeMonitor(monitor)
+        }
+    }
+
+    /** Taps the start of the line that begins with [address], where its link is. */
+    private fun follow(address: String) {
+        val line = hasText(address, substring = true)
+        compose.waitUntilAtLeastOneExists(line, WAIT)
+        compose.onAllNodes(line).onFirst().performTouchInput { click(Offset(20f, centerY)) }
     }
 
     @Test fun aFilterKeepsAThreadOutOfTheCatalog() {

@@ -2,7 +2,9 @@ package dev.stan.yotsuba.domain.text
 
 import dev.stan.yotsuba.domain.text.Urls.InternalLink
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class UrlsTest {
@@ -58,5 +60,16 @@ class UrlsTest {
     @Test fun `domain extraction`() {
         assertEquals("example.com", Urls.domainOf("https://example.com/x?y=1"))
         assertEquals("boards.4chan.org", Urls.domainOf("//boards.4chan.org/wsr/"))
+    }
+
+    @Test fun `youtube links, and nothing that only looks like one`() {
+        listOf(
+            "https://www.youtube.com/watch?v=abc", "https://youtube.com/shorts/abc", "http://m.youtube.com/watch?v=abc",
+            "https://music.youtube.com/watch?v=abc", "https://youtu.be/abc?t=10", "https://YouTu.be/abc", "//youtu.be/abc",
+        ).forEach { assertTrue(it, Urls.isYouTube(it)) }
+        listOf(
+            "https://notyoutube.com/watch?v=abc", "https://youtube.com.example.org/abc", "https://example.com/?u=https://youtu.be/abc",
+            "https://www.youtu.be.example.org/", "youtu.be/abc", "not a link",
+        ).forEach { assertFalse(it, Urls.isYouTube(it)) }
     }
 }

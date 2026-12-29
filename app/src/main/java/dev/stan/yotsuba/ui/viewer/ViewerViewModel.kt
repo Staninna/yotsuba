@@ -186,6 +186,12 @@ class ViewerViewModel(private val app: AppContainer, private val source: ViewerS
         page.savedId?.let { app.scope.launch { app.vault.opened(it) } }
     }
 
+    suspend fun trusts(url: String): Boolean = app.settings.settings.first().trusts(url)
+
+    fun trustDomain(url: String) {
+        app.scope.launch { app.settings.trust(url) }
+    }
+
     /** Fetches a file from Nextcloud into the vault, which puts it on the page. Null when that worked. */
     suspend fun bring(page: ViewerPage): CloudError? = try {
         page.savedId?.let { app.sync.bring(it) }

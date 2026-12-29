@@ -104,6 +104,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import dev.stan.yotsuba.R
+import dev.stan.yotsuba.domain.text.Urls
 import kotlinx.coroutines.launch
 
 /** What happened, in the four ways the phone can say it. The system's touch feedback setting rules them all. */
@@ -493,9 +494,16 @@ fun Context.shareText(text: String) {
     startActivity(Intent.createChooser(send, null))
 }
 
+private const val LIBRETUBE = "com.github.libretube"
+
 /** False when nothing on the phone opens [url]. */
-fun Context.openUrl(url: String): Boolean = try {
-    startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+fun Context.openUrl(url: String): Boolean = openInLibreTube(url) || view(url)
+
+/** Android gives a web link to the browser unless the app that plays it is asked by name. False when it can't. */
+fun Context.openInLibreTube(url: String): Boolean = Urls.isYouTube(url) && view(url, LIBRETUBE)
+
+private fun Context.view(url: String, app: String? = null): Boolean = try {
+    startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).setPackage(app))
     true
 } catch (_: ActivityNotFoundException) {
     false

@@ -485,8 +485,7 @@ class ThreadViewModel(
     /** 4chan links stay in the app; others ask first, unless the domain is trusted. */
     fun onLink(url: String): LinkAction {
         Urls.parseInternal(url)?.let { return LinkAction.Internal(it) }
-        val now = settings.value
-        if (now != null && (!now.confirmBeforeOpeningLinks || Urls.domainOf(url) in now.trustedDomains)) return LinkAction.External(url)
+        if (settings.value?.trusts(url) == true) return LinkAction.External(url)
         session.update { it.copy(pendingExternalUrl = url) }
         return LinkAction.Confirm
     }
@@ -494,8 +493,7 @@ class ThreadViewModel(
     fun closeLinkDialog() = session.update { it.copy(pendingExternalUrl = null) }
 
     fun trustDomain(url: String) {
-        val domain = Urls.domainOf(url) ?: return
-        app.scope.launch { app.settings.update { it.copy(trustedDomains = it.trustedDomains + domain) } }
+        app.scope.launch { app.settings.trust(url) }
     }
 
     /** Keeps the files of [posts], or of the whole thread. What is already kept is left alone. */

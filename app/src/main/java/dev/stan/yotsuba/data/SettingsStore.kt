@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import dev.stan.yotsuba.domain.model.Settings
+import dev.stan.yotsuba.domain.text.Urls
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -20,6 +21,12 @@ class SettingsStore(private val store: DataStore<Preferences>) {
 
     suspend fun update(transform: (Settings) -> Settings) {
         store.edit { it[KEY] = json.encodeToString(transform(decode(it[KEY]))) }
+    }
+
+    /** From now on, links to the site of [url] open without a question. */
+    suspend fun trust(url: String) {
+        val domain = Urls.domainOf(url) ?: return
+        update { it.copy(trustedDomains = it.trustedDomains + domain) }
     }
 
     companion object {

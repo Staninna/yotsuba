@@ -32,6 +32,11 @@ Open work first; everything finished lives under `# Done` at the bottom.
 The list for 2.x, with everything finished and dropped up to 2.4.0, is in
 [docs/todo-2.x.md](docs/todo-2.x.md).
 
+## 3.3, 2026-12-29
+
+- [x] Web addresses in posts are links, made when a post is drawn so saved threads have them too
+- [x] YouTube links go to LibreTube by its package name, before the question and before the browser
+
 ## 3.2, 2026-12-28
 
 - [x] A captcha outlives the reply screen, with a bar that counts down on the other screens (3.2.1)
