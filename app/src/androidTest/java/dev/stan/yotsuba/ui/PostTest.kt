@@ -21,14 +21,13 @@ import dev.stan.yotsuba.ui.post.PostState
 import dev.stan.yotsuba.ui.post.PostStep
 import dev.stan.yotsuba.ui.post.PostViewModel
 import java.io.File
-import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -128,16 +127,15 @@ class PostTest {
     /** It is never put on a screen here, as that is where the user is while 4chan makes them wait. */
     @Test fun aCaptchaRunsOnWithoutAScreenAndTellsHowFarItIs() = runBlocking {
         val captchas = Captchas()
-        val seen = CopyOnWriteArrayList<CaptchaState>()
+        val seen = mutableListOf<CaptchaState>()
         // Loading takes as long as it does when Cloudflare has its box in the way.
         val script = captchaStandIn(waitMs = 3000, solvedMs = 3000, loadMs = 11_000)
         onMain { captchas.open(testApp, script, "n", 100, lightColorScheme(), dark = false) }
         val page = captchas.pages.value.single()
-        val watching = scope.launch { page.state.collect { seen += it } }
-        withTimeout(40.seconds) { page.state.first { it.step == CaptchaStep.SOLVED } }
+        val states = page.state.onEach { seen += it }
+        withTimeout(40.seconds) { states.first { it.step == CaptchaStep.SOLVED } }
         assertEquals(page, captchas.asked.first())
-        withTimeout(20.seconds) { page.state.first { it.step == CaptchaStep.READY } }
-        watching.cancel()
+        withTimeout(20.seconds) { states.first { it.step == CaptchaStep.READY } }
 
         val steps = seen.map { it.step }.fold(emptyList<CaptchaStep>()) { all, step -> if (all.lastOrNull() == step) all else all + step }
         assertEquals(
