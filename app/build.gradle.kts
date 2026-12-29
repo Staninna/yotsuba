@@ -19,8 +19,8 @@ android {
         // Android 17 only. The app has one user and one phone, so there is no old API to cater for.
         minSdk = 37
         targetSdk = 37
-        versionCode = 31
-        versionName = "3.2.1"
+        versionCode = 32
+        versionName = "3.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
